@@ -3,7 +3,7 @@
 Repository: https://github.com/hen27e-alt/nexus
 
 ### Mission
-Start NEXUS as a fully independent project, in parallel with LEONIDAS Phase 8. This repository is currently empty. Do not assume its product requirements from its name alone. Begin with discovery, architecture, and a concrete implementation proposal.
+Start NEXUS as a fully independent project, in parallel with LEONIDAS Phase 8. The GitHub repository is currently empty, but an existing Firebase/Google Cloud project and Firebase Web app are already registered (verified from the owner's screenshot). Do not assume product requirements from the project name alone. Begin with discovery, architecture, and a concrete implementation proposal.
 
 ### Hard separation rules
 - NEXUS and LEONIDAS are separate projects, repositories, working directories, branches, and change histories.
@@ -11,11 +11,16 @@ Start NEXUS as a fully independent project, in parallel with LEONIDAS Phase 8. T
 - Do not touch LEONIDAS branches, PRs, CI, files, or infrastructure.
 - Do not introduce ZOULA, ALPHA, CRM, ClinicMate, or any other project as a dependency or codebase integration unless the owner explicitly approves it later.
 - Do not provision paid services, deploy production, create cloud resources, or add secrets.
+- An existing Firebase project is already present: project name `nexus`, project ID `nexus-2f4bc`, project number `405385224321`.
+- An existing Firebase Web app named `nexus-web` is registered and linked to Firebase Hosting site `nexus-2f4bc`.
+- Firebase environment type currently appears as `Unspecified`.
+- Treat this Firebase project, Web app registration, and Hosting site as existing owner resources. Inspect configuration/read-only metadata if access is available, but do not create, delete, rename, relink, reconfigure, deploy to, or change billing/security settings for them during Phase 0. Do not expose or commit Firebase config values, API keys, tokens, or secrets. If Firebase configuration files or credentials are not available in the repo/workspace, report that as an open question; do not fabricate them.
 - Do not commit to `main`.
 
 ### Phase 0 — required work (discovery only)
 1. Inspect the empty repository and report its current state.
-2. Inspect the available project context and any local NEXUS notes/specifications supplied in the current working environment. Do not search unrelated repositories or infer product requirements without evidence.
+2. Record the existing Firebase project/app/Hosting facts above as owner-provided evidence; distinguish them from anything independently verified through Google Cloud access.
+3. Inspect the available project context and any local NEXUS notes/specifications supplied in the current working environment. Do not search unrelated repositories or infer product requirements without evidence.
 3. Produce a concise product/technical discovery report:
    - What NEXUS is intended to be (only facts supported by supplied project context).
    - Users, primary workflows, and system boundaries.
