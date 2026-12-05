@@ -5,9 +5,9 @@
   "description": "NEXUS DESKTOP — Windows system tray application",
   "main": "dist/electron/main.js",
   "scripts": {
-    "dev": "concurrently \"pnpm renderer:dev\" \"pnpm electron:dev\"",
+    "dev": "pnpm electron:build && concurrently -k \"pnpm renderer:dev\" \"pnpm electron:start\"",
     "renderer:dev": "vite renderer",
-    "electron:dev": "wait-on http://localhost:5173 && electron .",
+    "electron:start": "wait-on http://localhost:5173 && electron .",
     "build": "pnpm renderer:build && pnpm electron:build",
     "renderer:build": "vite build renderer",
     "electron:build": "tsc -p tsconfig.electron.json",
