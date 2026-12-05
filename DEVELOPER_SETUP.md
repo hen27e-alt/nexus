@@ -2,14 +2,27 @@
 
 ## Prerequisites
 
-- Node.js 20+
-- pnpm 9+ (`npm install -g pnpm`)
+- Node.js 20+ — https://nodejs.org/en/download
+- pnpm 9+
 - Windows 10/11 (required for system tray + Windows Service features)
 - Administrator access (for Windows Service registration)
 
-## Install dependencies
+> **PowerShell note:** These instructions work with PowerShell 5.1 (the Windows default).
+> `&&` is not supported in PS 5.1 — run each command separately on its own line.
+> PowerShell 7+ or Windows Terminal are recommended for a better experience.
+
+## First-time setup
 
 ```powershell
+# Install pnpm (once, as Administrator if needed)
+npm install -g pnpm
+
+# Clone the repository
+git clone https://github.com/hen27e-alt/nexus.git
+cd nexus
+git checkout feature/phase-1-bootstrap
+
+# Install all workspace dependencies
 pnpm install
 ```
 
