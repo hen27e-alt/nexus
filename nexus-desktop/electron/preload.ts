@@ -1,0 +1,61 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { ServerStatus, NexusEvent } from '@nexus/shared';
+
+type EventCallback = (event: NexusEvent) => void;
+
+// All privileged API exposed to the renderer — strict allowlist, nothing else.
+contextBridge.exposeInMainWorld('nexusAPI', {
+  server: {
+    getStatus: (): Promise<ServerStatus> =>
+      ipcRenderer.invoke('server:get-status'),
+    restart: (): Promise<{ success: boolean; message: string }> =>
+      ipcRenderer.invoke('server:restart'),
+  },
+
+  events: {
+    on: (event: string, callback: EventCallback): (() => void) => {
+      const handler = (_: Electron.IpcRendererEvent, data: NexusEvent) => callback(data);
+      ipcRenderer.on(event, handler);
+      return () => ipcRenderer.removeListener(event, handler);
+    },
+    onServerStatus: (callback: (status: ServerStatus) => void): (() => void) => {
+      const handler = (_: Electron.IpcRendererEvent, data: ServerStatus) => callback(data);
+      ipcRenderer.on('server:status', handler);
+      return () => ipcRenderer.removeListener('server:status', handler);
+    },
+    onServerEvent: (callback: EventCallback): (() => void) => {
+      const handler = (_: Electron.IpcRendererEvent, data: NexusEvent) => callback(data);
+      ipcRenderer.on('server:event', handler);
+      return () => ipcRenderer.removeListener('server:event', handler);
+    },
+  },
+
+  native: {
+    openExternal: (url: string): void => {
+      ipcRenderer.invoke('native:open-external', url);
+    },
+    getVersion: (): Promise<string> =>
+      ipcRenderer.invoke('native:get-version'),
+  },
+});
+
+// Type declaration for renderer
+declare global {
+  interface Window {
+    nexusAPI: {
+      server: {
+        getStatus(): Promise<ServerStatus>;
+        restart(): Promise<{ success: boolean; message: string }>;
+      };
+      events: {
+        on(event: string, callback: EventCallback): () => void;
+        onServerStatus(callback: (status: ServerStatus) => void): () => void;
+        onServerEvent(callback: EventCallback): () => void;
+      };
+      native: {
+        openExternal(url: string): void;
+        getVersion(): Promise<string>;
+      };
+    };
+  }
+}

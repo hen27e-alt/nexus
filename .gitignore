@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+out/
+.next/
+nexus-desktop/renderer/dist/
+
+# Prisma generated client
+nexus-server/node_modules/.prisma/
+*.db
+*.db-journal
+*.db-wal
+
+# Secrets — NEVER commit these
+.env
+.env.local
+.env.*
+*firebase-sa*.json
+*service-account*.json
+*-credentials*.json
+serviceAccountKey.json
+nexus-secrets/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# Installer build assets (generated)
+nexus-desktop/build/icon.ico
+nexus-desktop/build/tray/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# OS
+.DS_Store
+Thumbs.db

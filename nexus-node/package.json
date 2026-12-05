@@ -1,0 +1,26 @@
+{
+  "name": "@nexus/node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NEXUS NODE — Compute worker service",
+  "main": "dist/node.js",
+  "scripts": {
+    "dev": "ts-node src/node.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf dist",
+    "service:install": "node dist/service.js --install",
+    "service:uninstall": "node dist/service.js --uninstall"
+  },
+  "dependencies": {
+    "@nexus/shared": "workspace:*",
+    "node-windows": "^1.0.0-beta.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/node-windows": "^0.1.4",
+    "rimraf": "^6.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "name": "@nexus/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NEXUS SERVER — Windows Service backend",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "ts-node --project tsconfig.json src/server.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf dist",
+    "service:install": "node dist/service.js --install",
+    "service:uninstall": "node dist/service.js --uninstall",
+    "service:start": "node dist/service.js --start",
+    "service:stop": "node dist/service.js --stop",
+    "db:migrate": "prisma migrate dev",
+    "db:generate": "prisma generate"
+  },
+  "dependencies": {
+    "@nexus/shared": "workspace:*",
+    "@prisma/client": "^5.22.0",
+    "fastify": "^4.28.0",
+    "@fastify/websocket": "^8.3.0",
+    "@fastify/cookie": "^9.4.0",
+    "@fastify/cors": "^9.0.1",
+    "firebase-admin": "^13.0.0",
+    "node-windows": "^1.0.0-beta.8",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/node-windows": "^0.1.4",
+    "prisma": "^5.22.0",
+    "rimraf": "^6.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.0"
+  }
+}
