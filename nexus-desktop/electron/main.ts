@@ -86,6 +86,11 @@ app.on('ready', async () => {
   // Forward server events to renderer
   serverClient.onEvent((event) => {
     mainWindow?.webContents.send('server:event', event);
+
+    // Forward engine health events on a dedicated channel for the Engines page
+    if (event.type === 'engine.health') {
+      mainWindow?.webContents.send('engine:health', event.payload);
+    }
   });
 });
 
@@ -103,7 +108,6 @@ app.on('activate', () => {
 ipcMain.handle('server:get-status', () => serverClient?.getStatus() ?? { connected: false, version: null, uptime_sec: null });
 
 ipcMain.handle('server:restart', async () => {
-  // Phase 2: implement actual service restart
   return { success: false, message: 'Server restart not yet implemented' };
 });
 

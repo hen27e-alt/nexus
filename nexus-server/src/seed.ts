@@ -1,0 +1,62 @@
+import { prisma } from './db/client';
+
+const ENGINES = [
+  {
+    id: 'leonidas',
+    name: 'LEONIDAS',
+    description: 'Primary AI engine — conversational AI and content generation',
+    version: '0.0.0',
+    apiBaseUrl: 'http://127.0.0.1:8700',
+    healthCheckPath: '/health',
+    integrationStatus: 'active',
+    operationalStatus: 'unconfigured',
+    capabilities: JSON.stringify([
+      { id: 'chat', displayName: 'Conversational AI', supported: true },
+      { id: 'content_generation', displayName: 'Content Generation', supported: true },
+      { id: 'channels', displayName: 'Multi-channel', supported: true },
+    ]),
+  },
+  {
+    id: 'zoula',
+    name: 'ZOULA',
+    description: 'Secondary engine — data processing and analytics',
+    version: '0.0.0',
+    apiBaseUrl: '',
+    healthCheckPath: '/health',
+    integrationStatus: 'planned',
+    operationalStatus: 'unconfigured',
+    capabilities: JSON.stringify([
+      { id: 'data_processing', displayName: 'Data Processing', supported: false },
+    ]),
+  },
+  {
+    id: 'alpha',
+    name: 'ALPHA',
+    description: 'Experimental engine — research and development',
+    version: '0.0.0',
+    apiBaseUrl: '',
+    healthCheckPath: '/health',
+    integrationStatus: 'planned',
+    operationalStatus: 'unconfigured',
+    capabilities: JSON.stringify([]),
+  },
+];
+
+async function seed() {
+  console.log('[seed] seeding engines...');
+
+  for (const engine of ENGINES) {
+    await prisma.engine.upsert({
+      where: { id: engine.id },
+      update: {},
+      create: engine,
+    });
+    console.log(`[seed] upserted engine: ${engine.id}`);
+  }
+
+  console.log('[seed] done');
+}
+
+seed()
+  .catch((e) => { console.error(e); process.exit(1); })
+  .finally(() => prisma.$disconnect());

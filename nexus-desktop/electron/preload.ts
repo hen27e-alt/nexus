@@ -28,6 +28,11 @@ contextBridge.exposeInMainWorld('nexusAPI', {
       ipcRenderer.on('server:event', handler);
       return () => ipcRenderer.removeListener('server:event', handler);
     },
+    onEngineHealth: (callback: (payload: unknown) => void): (() => void) => {
+      const handler = (_: Electron.IpcRendererEvent, data: unknown) => callback(data);
+      ipcRenderer.on('engine:health', handler);
+      return () => ipcRenderer.removeListener('engine:health', handler);
+    },
   },
 
   native: {
@@ -51,6 +56,7 @@ declare global {
         on(event: string, callback: EventCallback): () => void;
         onServerStatus(callback: (status: ServerStatus) => void): () => void;
         onServerEvent(callback: EventCallback): () => void;
+        onEngineHealth(callback: (payload: unknown) => void): () => void;
       };
       native: {
         openExternal(url: string): void;

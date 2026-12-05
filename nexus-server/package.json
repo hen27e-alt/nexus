@@ -14,7 +14,8 @@
     "service:start": "node dist/service.js --start",
     "service:stop": "node dist/service.js --stop",
     "db:migrate": "prisma migrate dev",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "db:seed": "ts-node --project tsconfig.json src/seed.ts"
   },
   "dependencies": {
     "@nexus/shared": "workspace:*",
@@ -23,6 +24,7 @@
     "@fastify/websocket": "^8.3.0",
     "@fastify/cookie": "^9.4.0",
     "@fastify/cors": "^9.0.1",
+    "fastify-plugin": "^4.5.1",
     "firebase-admin": "^13.0.0",
     "node-windows": "^1.0.0-beta.8",
     "dotenv": "^16.4.5"

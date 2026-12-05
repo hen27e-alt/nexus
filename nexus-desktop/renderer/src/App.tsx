@@ -1,21 +1,56 @@
 import React, { useEffect, useState } from 'react';
 import type { ServerStatus } from '@nexus/shared';
+import { AuthProvider, useAuth } from './hooks/useAuth';
+import { Login } from './pages/Login';
+import { Dashboard } from './pages/Dashboard';
+import { Engines } from './pages/Engines';
+import { serverApi } from './hooks/useServerApi';
+
+type Page = 'home' | 'engines' | 'jobs' | 'settings';
 
 export default function App() {
-  const [serverStatus, setServerStatus] = useState<ServerStatus>({
-    connected: false,
-    version: null,
-    uptime_sec: null,
-  });
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
+}
+
+function AppShell() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#0a0f1e', color: '#6b7280', fontSize: 14 }}>
+        Loading…
+      </div>
+    );
+  }
+
+  if (!user) return <Login />;
+  return <MainLayout />;
+}
+
+function MainLayout() {
+  const { user, logout } = useAuth();
+  const [page, setPage] = useState<Page>('home');
+  const [serverStatus, setServerStatus] = useState<ServerStatus>({ connected: false, version: null, uptime_sec: null });
+  const [engineCount, setEngineCount] = useState(0);
+  const [onlineEngineCount, setOnlineEngineCount] = useState(0);
 
   useEffect(() => {
-    // Get initial status
     window.nexusAPI.server.getStatus().then(setServerStatus);
-
-    // Listen for status updates from main process
     const unsub = window.nexusAPI.events.onServerStatus(setServerStatus);
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (!serverStatus.connected) return;
+    serverApi.engines.list().then((engines) => {
+      setEngineCount(engines.length);
+      setOnlineEngineCount(engines.filter((e) => e.operationalStatus === 'online').length);
+    }).catch(() => {});
+  }, [serverStatus.connected]);
 
   return (
     <div className="app">
@@ -26,69 +61,61 @@ export default function App() {
         </div>
 
         <nav className="sidebar-nav">
-          <a href="#" className="nav-item active">
+          <button onClick={() => setPage('home')} className={`nav-item ${page === 'home' ? 'active' : ''}`}>
             <span className="nav-icon">◉</span>
             <span>Home</span>
-          </a>
-          <a href="#" className="nav-item">
+          </button>
+          <button onClick={() => setPage('engines')} className={`nav-item ${page === 'engines' ? 'active' : ''}`}>
             <span className="nav-icon">⚙</span>
             <span>Engines</span>
-          </a>
-          <a href="#" className="nav-item">
+            {onlineEngineCount > 0 && (
+              <span style={{ marginLeft: 'auto', fontSize: 10, color: '#22c55e', background: '#052e16', borderRadius: 10, padding: '1px 6px' }}>
+                {onlineEngineCount}
+              </span>
+            )}
+          </button>
+          <button onClick={() => setPage('jobs')} className={`nav-item ${page === 'jobs' ? 'active' : ''}`}>
             <span className="nav-icon">▶</span>
             <span>Jobs</span>
-          </a>
-          <a href="#" className="nav-item">
+          </button>
+          <button onClick={() => setPage('settings')} className={`nav-item ${page === 'settings' ? 'active' : ''}`}>
             <span className="nav-icon">⚑</span>
             <span>Settings</span>
-          </a>
+          </button>
         </nav>
 
         <div className="sidebar-footer">
           <div className={`server-indicator ${serverStatus.connected ? 'connected' : 'disconnected'}`}>
             <span className="indicator-dot" />
-            <span>{serverStatus.connected ? `Server v${serverStatus.version}` : 'Server offline'}</span>
+            <span>{serverStatus.connected ? `v${serverStatus.version}` : 'Server offline'}</span>
           </div>
+          <button onClick={logout} style={{ marginTop: 8, fontSize: 11, color: '#4b5563', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            Sign out ({user?.email})
+          </button>
         </div>
       </aside>
 
       <main className="content">
-        <div className="dashboard">
-          <h1 className="dashboard-title">NEXUS Platform</h1>
-          <p className="dashboard-subtitle">
-            {serverStatus.connected
-              ? `Server running · uptime ${formatUptime(serverStatus.uptime_sec ?? 0)}`
-              : 'Connecting to NEXUS Server…'}
-          </p>
-
-          <div className="stat-grid">
-            <StatCard label="Server" value={serverStatus.connected ? 'Online' : 'Offline'} ok={serverStatus.connected} />
-            <StatCard label="Engines" value="—" ok={null} />
-            <StatCard label="Active Jobs" value="0" ok={null} />
-            <StatCard label="Workers" value="—" ok={null} />
-          </div>
-
-          <div className="placeholder-notice">
-            Phase 1 — Bootstrap complete.<br />
-            Authentication, engine registry, and job management coming in Phase 2–4.
-          </div>
-        </div>
+        {page === 'home' && (
+          <Dashboard
+            serverStatus={serverStatus}
+            engineCount={engineCount}
+            onlineEngineCount={onlineEngineCount}
+          />
+        )}
+        {page === 'engines' && <Engines />}
+        {page === 'jobs' && <Placeholder title="Jobs" />}
+        {page === 'settings' && <Placeholder title="Settings" />}
       </main>
     </div>
   );
 }
 
-function StatCard({ label, value, ok }: { label: string; value: string; ok: boolean | null }) {
+function Placeholder({ title }: { title: string }) {
   return (
-    <div className={`stat-card ${ok === true ? 'ok' : ok === false ? 'error' : ''}`}>
-      <div className="stat-value">{value}</div>
-      <div className="stat-label">{label}</div>
+    <div style={{ padding: '32px 40px' }}>
+      <h1 style={{ fontSize: 22, fontWeight: 700, color: '#f9fafb', marginBottom: 8 }}>{title}</h1>
+      <p style={{ color: '#4b5563', fontSize: 13 }}>Coming in a future phase.</p>
     </div>
   );
-}
-
-function formatUptime(sec: number): string {
-  if (sec < 60) return `${sec}s`;
-  if (sec < 3600) return `${Math.floor(sec / 60)}m`;
-  return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
 }

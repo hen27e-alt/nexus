@@ -18,7 +18,8 @@
   },
   "dependencies": {
     "@nexus/shared": "workspace:*",
-    "electron-updater": "^6.3.0"
+    "electron-updater": "^6.3.0",
+    "firebase": "^10.14.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

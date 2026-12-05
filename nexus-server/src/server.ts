@@ -5,6 +5,10 @@ import fastifyCors from '@fastify/cors';
 import { config } from './config';
 import { healthRoute } from './routes/health';
 import { versionRoute } from './routes/version';
+import { authRoutes } from './routes/v1/auth';
+import { engineRoutes } from './routes/v1/engines';
+import { authPlugin } from './auth/middleware';
+import { startHealthScheduler, stopHealthScheduler } from './engines/health-scheduler';
 import { eventBus } from './events/bus';
 
 export async function buildServer() {
@@ -29,9 +33,14 @@ export async function buildServer() {
 
   await app.register(fastifyWebsocket);
 
+  // Auth plugin — decorates req.user on every request
+  await app.register(authPlugin);
+
   // Routes
   await app.register(healthRoute, { prefix: '/api/v1' });
   await app.register(versionRoute, { prefix: '/api/v1' });
+  await app.register(authRoutes, { prefix: '/api/v1' });
+  await app.register(engineRoutes, { prefix: '/api/v1' });
 
   // WebSocket events endpoint
   await app.register(async (wsApp) => {
@@ -78,10 +87,21 @@ async function main() {
   try {
     await app.listen({ port: config.port, host: config.host });
     app.log.info(`NEXUS SERVER listening on ${config.host}:${config.port}`);
+    startHealthScheduler();
   } catch (err) {
     app.log.error(err);
     process.exit(1);
   }
+
+  const shutdown = async (signal: string) => {
+    app.log.info(`Received ${signal} — shutting down`);
+    stopHealthScheduler();
+    await app.close();
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 main();
