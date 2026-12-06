@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import type { ServerStatus } from '@nexus/shared';
+import type { ServerStatus, NexusEvent } from '@nexus/shared';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { Engines } from './pages/Engines';
+import { Jobs } from './pages/Jobs';
 import { serverApi } from './hooks/useServerApi';
 
 type Page = 'home' | 'engines' | 'jobs' | 'settings';
@@ -37,6 +38,7 @@ function MainLayout() {
   const [serverStatus, setServerStatus] = useState<ServerStatus>({ connected: false, version: null, uptime_sec: null });
   const [engineCount, setEngineCount] = useState(0);
   const [onlineEngineCount, setOnlineEngineCount] = useState(0);
+  const [activeJobCount, setActiveJobCount] = useState(0);
 
   useEffect(() => {
     window.nexusAPI.server.getStatus().then(setServerStatus);
@@ -46,11 +48,25 @@ function MainLayout() {
 
   useEffect(() => {
     if (!serverStatus.connected) return;
-    serverApi.engines.list().then((engines) => {
+    Promise.all([
+      serverApi.engines.list(),
+      serverApi.jobs.list({ status: 'running', limit: 200 }),
+    ]).then(([engines, activeJobs]) => {
       setEngineCount(engines.length);
       setOnlineEngineCount(engines.filter((e) => e.operationalStatus === 'online').length);
+      setActiveJobCount(activeJobs.length);
     }).catch(() => {});
   }, [serverStatus.connected]);
+
+  useEffect(() => {
+    const unsub = window.nexusAPI.events.onJobUpdate((event: NexusEvent) => {
+      if (event.type === 'job.created') setActiveJobCount((n) => n + 1);
+      if (event.type === 'job.completed' || event.type === 'job.failed') {
+        setActiveJobCount((n) => Math.max(0, n - 1));
+      }
+    });
+    return unsub;
+  }, []);
 
   return (
     <div className="app">
@@ -77,6 +93,11 @@ function MainLayout() {
           <button onClick={() => setPage('jobs')} className={`nav-item ${page === 'jobs' ? 'active' : ''}`}>
             <span className="nav-icon">▶</span>
             <span>Jobs</span>
+            {activeJobCount > 0 && (
+              <span style={{ marginLeft: 'auto', fontSize: 10, color: '#06b6d4', background: '#0c2a3a', borderRadius: 10, padding: '1px 6px' }}>
+                {activeJobCount}
+              </span>
+            )}
           </button>
           <button onClick={() => setPage('settings')} className={`nav-item ${page === 'settings' ? 'active' : ''}`}>
             <span className="nav-icon">⚑</span>
@@ -89,7 +110,10 @@ function MainLayout() {
             <span className="indicator-dot" />
             <span>{serverStatus.connected ? `v${serverStatus.version}` : 'Server offline'}</span>
           </div>
-          <button onClick={logout} style={{ marginTop: 8, fontSize: 11, color: '#4b5563', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+          <button
+            onClick={logout}
+            style={{ marginTop: 8, fontSize: 11, color: '#4b5563', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+          >
             Sign out ({user?.email})
           </button>
         </div>
@@ -101,10 +125,11 @@ function MainLayout() {
             serverStatus={serverStatus}
             engineCount={engineCount}
             onlineEngineCount={onlineEngineCount}
+            activeJobCount={activeJobCount}
           />
         )}
         {page === 'engines' && <Engines />}
-        {page === 'jobs' && <Placeholder title="Jobs" />}
+        {page === 'jobs' && <Jobs />}
         {page === 'settings' && <Placeholder title="Settings" />}
       </main>
     </div>

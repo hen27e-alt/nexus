@@ -28,6 +28,30 @@ export interface EngineInfo {
   capabilities: Array<{ id: string; displayName: string; supported: boolean }>;
 }
 
+export interface JobInfo {
+  id: string;
+  engineId: string;
+  jobType: string;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+  requestedBy: string;
+  correlationId: string;
+  progress: number | null;
+  progressMessage: string | null;
+  resultRef: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  submittedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface SubmitJobRequest {
+  engineId: string;
+  jobType: string;
+  payload?: Record<string, unknown>;
+  correlationId?: string;
+}
+
 export const serverApi = {
   engines: {
     list: () => apiFetch<{ data: EngineInfo[] }>('/engines').then((r) => r.data),
@@ -37,7 +61,28 @@ export const serverApi = {
         `/engines/${id}/health`
       ).then((r) => r.data),
   },
+  jobs: {
+    list: (filters?: { engineId?: string; status?: string; limit?: number }) => {
+      const qs = new URLSearchParams();
+      if (filters?.engineId) qs.set('engineId', filters.engineId);
+      if (filters?.status) qs.set('status', filters.status);
+      if (filters?.limit) qs.set('limit', String(filters.limit));
+      const q = qs.toString();
+      return apiFetch<{ data: JobInfo[] }>(`/jobs${q ? `?${q}` : ''}`).then((r) => r.data);
+    },
+    get: (id: string) => apiFetch<{ data: JobInfo }>(`/jobs/${id}`).then((r) => r.data),
+    submit: (req: SubmitJobRequest) =>
+      apiFetch<{ data: { jobId: string; status: string } }>('/jobs', {
+        method: 'POST',
+        body: JSON.stringify(req),
+      }).then((r) => r.data),
+    cancel: (id: string) =>
+      apiFetch<{ data: { success: boolean } }>(`/jobs/${id}`, { method: 'DELETE' }).then((r) => r.data),
+    stats: () =>
+      apiFetch<{ data: Record<string, Record<string, number>> }>('/jobs/stats').then((r) => r.data),
+  },
   auth: {
-    me: () => apiFetch<{ data: { user: { uid: string; email: string; role: string } } }>('/auth/me').then((r) => r.data.user),
+    me: () =>
+      apiFetch<{ data: { user: { uid: string; email: string; role: string } } }>('/auth/me').then((r) => r.data.user),
   },
 };

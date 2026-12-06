@@ -6,9 +6,10 @@ interface Props {
   serverStatus: ServerStatus;
   engineCount: number;
   onlineEngineCount: number;
+  activeJobCount: number;
 }
 
-export function Dashboard({ serverStatus, engineCount, onlineEngineCount }: Props) {
+export function Dashboard({ serverStatus, engineCount, onlineEngineCount, activeJobCount }: Props) {
   return (
     <div style={styles.wrapper}>
       <h1 style={styles.title}>NEXUS Platform</h1>
@@ -29,7 +30,11 @@ export function Dashboard({ serverStatus, engineCount, onlineEngineCount }: Prop
           value={`${onlineEngineCount} / ${engineCount}`}
           status={onlineEngineCount > 0 ? 'online' : engineCount > 0 ? 'offline' : 'unconfigured'}
         />
-        <StatCard label="Active Jobs" value="0" status="unconfigured" />
+        <StatCard
+          label="Active Jobs"
+          value={String(activeJobCount)}
+          status={activeJobCount > 0 ? 'active' : 'unconfigured'}
+        />
         <StatCard label="Workers" value="—" status="unconfigured" />
       </div>
     </div>

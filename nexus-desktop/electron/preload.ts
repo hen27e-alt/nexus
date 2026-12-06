@@ -3,7 +3,6 @@ import type { ServerStatus, NexusEvent } from '@nexus/shared';
 
 type EventCallback = (event: NexusEvent) => void;
 
-// All privileged API exposed to the renderer — strict allowlist, nothing else.
 contextBridge.exposeInMainWorld('nexusAPI', {
   server: {
     getStatus: (): Promise<ServerStatus> =>
@@ -33,6 +32,11 @@ contextBridge.exposeInMainWorld('nexusAPI', {
       ipcRenderer.on('engine:health', handler);
       return () => ipcRenderer.removeListener('engine:health', handler);
     },
+    onJobUpdate: (callback: (event: NexusEvent) => void): (() => void) => {
+      const handler = (_: Electron.IpcRendererEvent, data: NexusEvent) => callback(data);
+      ipcRenderer.on('job:update', handler);
+      return () => ipcRenderer.removeListener('job:update', handler);
+    },
   },
 
   native: {
@@ -44,7 +48,6 @@ contextBridge.exposeInMainWorld('nexusAPI', {
   },
 });
 
-// Type declaration for renderer
 declare global {
   interface Window {
     nexusAPI: {
@@ -57,6 +60,7 @@ declare global {
         onServerStatus(callback: (status: ServerStatus) => void): () => void;
         onServerEvent(callback: EventCallback): () => void;
         onEngineHealth(callback: (payload: unknown) => void): () => void;
+        onJobUpdate(callback: (event: NexusEvent) => void): () => void;
       };
       native: {
         openExternal(url: string): void;

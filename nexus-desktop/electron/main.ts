@@ -8,6 +8,7 @@ const isDev = process.env.NODE_ENV === 'development';
 let mainWindow: BrowserWindow | null = null;
 let trayManager: TrayManager | null = null;
 let serverClient: ServerClient | null = null;
+let activeJobCount = 0;
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -29,7 +30,6 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  // Minimize to tray instead of closing
   win.on('close', (e) => {
     if (!app.isQuitting) {
       e.preventDefault();
@@ -38,9 +38,7 @@ function createWindow(): BrowserWindow {
     }
   });
 
-  win.once('ready-to-show', () => {
-    win.show();
-  });
+  win.once('ready-to-show', () => { win.show(); });
 
   if (isDev) {
     win.loadURL('http://localhost:5173');
@@ -56,78 +54,66 @@ app.on('ready', async () => {
   nativeTheme.themeSource = 'dark';
 
   serverClient = new ServerClient('http://127.0.0.1:7700');
-
   mainWindow = createWindow();
 
   trayManager = new TrayManager(
     path.join(__dirname, '..', 'build'),
     () => {
-      // Open or focus main window
-      if (mainWindow?.isVisible()) {
-        mainWindow.focus();
-      } else {
-        mainWindow?.show();
-        mainWindow?.focus();
-      }
+      if (mainWindow?.isVisible()) mainWindow.focus();
+      else { mainWindow?.show(); mainWindow?.focus(); }
     },
-    () => {
-      // Exit NEXUS DESKTOP (not server — server continues)
-      app.isQuitting = true;
-      app.quit();
-    }
+    () => { app.isQuitting = true; app.quit(); }
   );
 
-  // Connect to server and start watching status
   serverClient.start((status) => {
+    if (!status.connected) {
+      activeJobCount = 0;
+      trayManager?.updateActiveJobs(0);
+    }
     trayManager?.updateServerStatus(status.connected);
     mainWindow?.webContents.send('server:status', status);
   });
 
-  // Forward server events to renderer
   serverClient.onEvent((event) => {
     mainWindow?.webContents.send('server:event', event);
 
-    // Forward engine health events on a dedicated channel for the Engines page
     if (event.type === 'engine.health') {
       mainWindow?.webContents.send('engine:health', event.payload);
+    }
+
+    if (event.type === 'job.created') {
+      activeJobCount++;
+      trayManager?.updateActiveJobs(activeJobCount);
+    } else if (event.type === 'job.completed' || event.type === 'job.failed') {
+      activeJobCount = Math.max(0, activeJobCount - 1);
+      trayManager?.updateActiveJobs(activeJobCount);
+    }
+
+    if (
+      event.type === 'job.created' ||
+      event.type === 'job.started' ||
+      event.type === 'job.progress' ||
+      event.type === 'job.completed' ||
+      event.type === 'job.failed'
+    ) {
+      mainWindow?.webContents.send('job:update', event);
     }
   });
 });
 
-app.on('window-all-closed', (e: Event) => {
-  // Keep running — tray is still active
-  e.preventDefault();
-});
+app.on('window-all-closed', (e: Event) => { e.preventDefault(); });
+app.on('activate', () => { mainWindow?.show(); mainWindow?.focus(); });
 
-app.on('activate', () => {
-  mainWindow?.show();
-  mainWindow?.focus();
-});
-
-// IPC handlers
 ipcMain.handle('server:get-status', () => serverClient?.getStatus() ?? { connected: false, version: null, uptime_sec: null });
-
-ipcMain.handle('server:restart', async () => {
-  return { success: false, message: 'Server restart not yet implemented' };
-});
-
+ipcMain.handle('server:restart', async () => ({ success: false, message: 'Server restart not yet implemented' }));
 ipcMain.handle('native:open-external', (_event, url: string) => {
-  // Only allow http/https
-  if (url.startsWith('https://') || url.startsWith('http://localhost')) {
-    shell.openExternal(url);
-  }
+  if (url.startsWith('https://') || url.startsWith('http://localhost')) shell.openExternal(url);
 });
-
 ipcMain.handle('native:get-version', () => app.getVersion());
 
-// Extend app type to track quit intent
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Electron {
-    interface App {
-      isQuitting: boolean;
-    }
+    interface App { isQuitting: boolean; }
   }
 }
-
 app.isQuitting = false;

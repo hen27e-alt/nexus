@@ -8,6 +8,7 @@ import { healthRoute } from './routes/health';
 import { versionRoute } from './routes/version';
 import { authRoutes } from './routes/v1/auth';
 import { engineRoutes } from './routes/v1/engines';
+import { jobRoutes } from './routes/v1/jobs';
 import { authPlugin } from './auth/middleware';
 import { startHealthScheduler, stopHealthScheduler } from './engines/health-scheduler';
 import { eventBus } from './events/bus';
@@ -42,6 +43,7 @@ export async function buildServer() {
   await app.register(versionRoute, { prefix: '/api/v1' });
   await app.register(authRoutes, { prefix: '/api/v1' });
   await app.register(engineRoutes, { prefix: '/api/v1' });
+  await app.register(jobRoutes, { prefix: '/api/v1' });
 
   // WebSocket events endpoint
   await app.register(async (wsApp) => {

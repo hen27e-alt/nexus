@@ -1,8 +1,10 @@
 export type NexusEventType =
-  | 'job.progress'
+  | 'job.created'
   | 'job.started'
+  | 'job.progress'
   | 'job.completed'
   | 'job.failed'
+  | 'engine.health'
   | 'engine.online'
   | 'engine.offline'
   | 'engine.degraded'
@@ -16,17 +18,45 @@ export interface NexusEvent<T = unknown> {
   payload: T;
 }
 
-export interface JobProgressPayload {
+export interface JobCreatedPayload {
   jobId: string;
-  progress: number;
-  message: string;
+  engineId: string;
+  jobType: string;
+  requestedBy: string;
 }
 
-export interface EngineStatusPayload {
+export interface JobStartedPayload {
+  jobId: string;
   engineId: string;
-  version?: string;
-  latencyMs?: number;
-  error?: string;
+  engineJobId: string;
+}
+
+export interface JobProgressPayload {
+  jobId: string;
+  engineId: string;
+  progress: number;
+  message: string | null;
+}
+
+export interface JobCompletedPayload {
+  jobId: string;
+  engineId: string;
+  resultRef: string | null;
+}
+
+export interface JobFailedPayload {
+  jobId: string;
+  engineId: string;
+  errorCode: string;
+  errorMessage: string;
+}
+
+export interface EngineHealthPayload {
+  engineId: string;
+  status: string;
+  latencyMs: number;
+  version: string | null;
+  error: string | null;
 }
 
 export interface NotificationPayload {
