@@ -2,7 +2,11 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    "paths": {
+      "@nexus/shared": ["../shared/src/index.ts"],
+      "@nexus/shared/*": ["../shared/src/*"]
+    }
   },
   "include": ["src"]
 }

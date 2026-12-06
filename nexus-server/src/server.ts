@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import fastifyWebsocket from '@fastify/websocket';
 import fastifyCookie from '@fastify/cookie';
 import fastifyCors from '@fastify/cors';
+import type { SocketStream } from '@fastify/websocket';
 import { config } from './config';
 import { healthRoute } from './routes/health';
 import { versionRoute } from './routes/version';
@@ -44,10 +45,11 @@ export async function buildServer() {
 
   // WebSocket events endpoint
   await app.register(async (wsApp) => {
-    wsApp.get('/api/v1/events', { websocket: true }, (socket) => {
+    wsApp.get('/api/v1/events', { websocket: true }, (connection: SocketStream) => {
+      const ws = connection.socket;
       app.log.info('WebSocket client connected');
 
-      socket.send(
+      ws.send(
         JSON.stringify({
           type: 'server.health',
           timestamp: new Date().toISOString(),
@@ -56,21 +58,21 @@ export async function buildServer() {
       );
 
       const unsubscribe = eventBus.subscribe((event) => {
-        if (socket.readyState === socket.OPEN) {
-          socket.send(JSON.stringify(event));
+        if (ws.readyState === ws.OPEN) {
+          ws.send(JSON.stringify(event));
         }
       });
 
-      socket.on('close', () => {
+      ws.on('close', () => {
         unsubscribe();
         app.log.info('WebSocket client disconnected');
       });
 
-      socket.on('message', (raw) => {
+      ws.on('message', (raw: Buffer) => {
         try {
           const msg = JSON.parse(raw.toString()) as { type: string };
           if (msg.type === 'ping') {
-            socket.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
+            ws.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
           }
         } catch {
           // ignore malformed messages

@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 import { getAllEngines, getEngine } from '../../engines/registry';
 import { requireAuth, requireRole } from '../../auth/middleware';
 import { writeAuditLog } from '../../audit/logger';
@@ -6,16 +6,16 @@ import { prisma } from '../../db/client';
 
 export const engineRoutes: FastifyPluginAsync = async (app) => {
   // GET /engines — list all engines
-  app.get('/engines', { preHandler: [requireAuth] }, async (_req, reply) => {
+  app.get('/engines', { preHandler: [requireAuth] }, async (req: FastifyRequest, reply: FastifyReply) => {
     const engines = await getAllEngines();
     return reply.send({ data: engines });
   });
 
   // GET /engines/:id — single engine
-  app.get<{ Params: { id: string } }>(
+  app.get(
     '/engines/:id',
     { preHandler: [requireAuth] },
-    async (req, reply) => {
+    async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const engine = await getEngine(req.params.id);
       if (!engine) {
         return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Engine not found' } });
@@ -25,10 +25,10 @@ export const engineRoutes: FastifyPluginAsync = async (app) => {
   );
 
   // GET /engines/:id/health — last 20 health checks
-  app.get<{ Params: { id: string } }>(
+  app.get(
     '/engines/:id/health',
     { preHandler: [requireAuth] },
-    async (req, reply) => {
+    async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const engine = await getEngine(req.params.id);
       if (!engine) {
         return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Engine not found' } });
@@ -45,17 +45,16 @@ export const engineRoutes: FastifyPluginAsync = async (app) => {
   );
 
   // PATCH /engines/:id — update engine config (admin only)
-  app.patch<{
-    Params: { id: string };
-    Body: {
-      integrationStatus?: string;
-      description?: string;
-      version?: string;
-    };
-  }>(
+  app.patch(
     '/engines/:id',
     { preHandler: [requireAuth, requireRole('admin')] },
-    async (req, reply) => {
+    async (
+      req: FastifyRequest<{
+        Params: { id: string };
+        Body: { integrationStatus?: string; description?: string; version?: string };
+      }>,
+      reply: FastifyReply
+    ) => {
       const engine = await getEngine(req.params.id);
       if (!engine) {
         return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Engine not found' } });

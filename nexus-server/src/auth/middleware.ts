@@ -1,7 +1,7 @@
 import type { FastifyRequest, FastifyReply, FastifyPluginAsync } from 'fastify';
 import fp from 'fastify-plugin';
 import { getSession, createSession, type NexusSession } from './session';
-import { verifyIdToken, DEV_MODE, DEV_USER } from './firebase';
+import { DEV_MODE, DEV_USER } from './firebase';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -31,13 +31,14 @@ export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   }
 }
 
-export async function requireRole(role: 'operator' | 'admin') {
-  const rank = { viewer: 0, operator: 1, admin: 2 };
+// Not async — returns a handler synchronously so Fastify accepts it in preHandler arrays
+export function requireRole(role: 'operator' | 'admin') {
+  const rank: Record<string, number> = { viewer: 0, operator: 1, admin: 2 };
   return async (req: FastifyRequest, reply: FastifyReply) => {
     if (!req.user) {
       return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Authentication required' } });
     }
-    if (rank[req.user.role] < rank[role]) {
+    if ((rank[req.user.role] ?? 0) < (rank[role] ?? 0)) {
       return reply.status(403).send({ error: { code: 'FORBIDDEN', message: `Requires role: ${role}` } });
     }
   };
