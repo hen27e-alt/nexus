@@ -40,6 +40,21 @@ const ENGINES = [
     operationalStatus: 'unconfigured',
     capabilities: JSON.stringify([]),
   },
+  {
+    id: 'nexus-node',
+    name: 'NEXUS NODE',
+    description: 'Local compute worker — runs tasks on the Windows host machine',
+    version: '0.1.0',
+    apiBaseUrl: '',
+    healthCheckPath: '/health',
+    integrationStatus: 'active',
+    operationalStatus: 'unconfigured',
+    capabilities: JSON.stringify([
+      { id: 'local.echo', displayName: 'Echo', supported: true },
+      { id: 'local.health', displayName: 'Health Check', supported: true },
+      { id: 'local.info', displayName: 'System Info', supported: true },
+    ]),
+  },
 ];
 
 async function seed() {

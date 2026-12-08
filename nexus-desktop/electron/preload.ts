@@ -37,6 +37,16 @@ contextBridge.exposeInMainWorld('nexusAPI', {
       ipcRenderer.on('job:update', handler);
       return () => ipcRenderer.removeListener('job:update', handler);
     },
+    onNodeResources: (callback: (payload: unknown) => void): (() => void) => {
+      const handler = (_: Electron.IpcRendererEvent, data: unknown) => callback(data);
+      ipcRenderer.on('node:resources', handler);
+      return () => ipcRenderer.removeListener('node:resources', handler);
+    },
+    onChannelEvent: (callback: (payload: unknown) => void): (() => void) => {
+      const handler = (_: Electron.IpcRendererEvent, data: unknown) => callback(data);
+      ipcRenderer.on('channel:event', handler);
+      return () => ipcRenderer.removeListener('channel:event', handler);
+    },
   },
 
   native: {
@@ -61,6 +71,8 @@ declare global {
         onServerEvent(callback: EventCallback): () => void;
         onEngineHealth(callback: (payload: unknown) => void): () => void;
         onJobUpdate(callback: (event: NexusEvent) => void): () => void;
+        onNodeResources(callback: (payload: unknown) => void): () => void;
+        onChannelEvent(callback: (payload: unknown) => void): () => void;
       };
       native: {
         openExternal(url: string): void;

@@ -30,25 +30,28 @@ model Engine {
 
   jobs              Job[]
   healthChecks      HealthCheck[]
+  channels          Channel[]
 }
 
 model Job {
-  id               String    @id @default(cuid())
+  id               String      @id @default(cuid())
   engineJobId      String?
   engineId         String
-  engine           Engine    @relation(fields: [engineId], references: [id])
+  engine           Engine      @relation(fields: [engineId], references: [id])
+  nodeId           String?
+  node             WorkerNode? @relation(fields: [nodeId], references: [id])
   jobType          String
-  status           String    @default("pending")
-  payload          String    @default("{}") // JSON
+  status           String      @default("pending")
+  payload          String      @default("{}") // JSON
   requestedBy      String
-  correlationId    String    @unique
+  correlationId    String      @unique
   progress         Int?
   progressMessage  String?
   resultRef        String?
-  resultMetadata   String?   // JSON
+  resultMetadata   String?     // JSON
   errorCode        String?
   errorMessage     String?
-  submittedAt      DateTime  @default(now())
+  submittedAt      DateTime    @default(now())
   startedAt        DateTime?
   completedAt      DateTime?
   cancelledAt      DateTime?
@@ -83,4 +86,48 @@ model UserSession {
   expiresAt   DateTime
   createdAt   DateTime @default(now())
   lastSeenAt  DateTime @default(now())
+}
+
+model WorkerNode {
+  id           String   @id @default(cuid())
+  name         String
+  hostname     String
+  version      String   @default("0.1.0")
+  status       String   @default("online")  // online | offline | error
+  cpuPercent   Float?
+  memUsedMb    Float?
+  memTotalMb   Float?
+  activeJobs   Int      @default(0)
+  token        String   @unique
+  registeredAt DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+
+  jobs         Job[]
+}
+
+model Channel {
+  id          String    @id @default(cuid())
+  engineId    String
+  engine      Engine    @relation(fields: [engineId], references: [id])
+  name        String
+  description String    @default("")
+  config      String    @default("{}") // JSON — channel-specific config
+  status      String    @default("active") // active | paused | error
+  lastEventAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  events      ChannelEvent[]
+
+  @@unique([engineId, name])
+}
+
+model ChannelEvent {
+  id          String   @id @default(cuid())
+  channelId   String
+  channel     Channel  @relation(fields: [channelId], references: [id])
+  eventType   String
+  payload     String   @default("{}") // JSON
+  source      String?
+  receivedAt  DateTime @default(now())
 }

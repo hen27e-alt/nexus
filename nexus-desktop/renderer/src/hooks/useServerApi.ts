@@ -85,4 +85,62 @@ export const serverApi = {
     me: () =>
       apiFetch<{ data: { user: { uid: string; email: string; role: string } } }>('/auth/me').then((r) => r.data.user),
   },
+  nodes: {
+    list: () =>
+      apiFetch<{ data: NodeInfo[] }>('/nodes').then((r) => r.data),
+    get: (id: string) =>
+      apiFetch<{ data: NodeInfo }>(`/nodes/${id}`).then((r) => r.data),
+  },
+  channels: {
+    list: (filters?: { engineId?: string; status?: string }) => {
+      const qs = new URLSearchParams();
+      if (filters?.engineId) qs.set('engineId', filters.engineId);
+      if (filters?.status) qs.set('status', filters.status);
+      const q = qs.toString();
+      return apiFetch<{ data: ChannelInfo[] }>(`/channels${q ? `?${q}` : ''}`).then((r) => r.data);
+    },
+    get: (id: string) =>
+      apiFetch<{ data: ChannelInfo & { recentEvents: ChannelEventInfo[] } }>(`/channels/${id}`).then((r) => r.data),
+    create: (body: { engineId: string; name: string; description?: string; config?: Record<string, unknown> }) =>
+      apiFetch<{ data: ChannelInfo }>('/channels', { method: 'POST', body: JSON.stringify(body) }).then((r) => r.data),
+    update: (id: string, body: { description?: string; config?: Record<string, unknown>; status?: string }) =>
+      apiFetch<{ data: ChannelInfo }>(`/channels/${id}`, { method: 'PATCH', body: JSON.stringify(body) }).then((r) => r.data),
+    delete: (id: string) =>
+      apiFetch<{ data: { ok: boolean } }>(`/channels/${id}`, { method: 'DELETE' }).then((r) => r.data),
+  },
 };
+
+export interface NodeInfo {
+  id: string;
+  name: string;
+  hostname: string;
+  version: string;
+  status: 'online' | 'offline' | 'error';
+  cpuPercent: number | null;
+  memUsedMb: number | null;
+  memTotalMb: number | null;
+  activeJobs: number;
+  registeredAt: string;
+  lastSeenAt: string;
+}
+
+export interface ChannelInfo {
+  id: string;
+  engineId: string;
+  name: string;
+  description: string;
+  config: Record<string, unknown>;
+  status: 'active' | 'paused' | 'error';
+  lastEventAt: string | null;
+  eventCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChannelEventInfo {
+  id: string;
+  eventType: string;
+  payload: Record<string, unknown>;
+  source: string | null;
+  receivedAt: string;
+}

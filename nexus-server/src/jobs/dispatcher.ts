@@ -29,6 +29,36 @@ export async function submitJob(req: SubmitJobRequest): Promise<SubmitJobResult>
     throw new JobError('ENGINE_NOT_ACTIVE', `Engine ${req.engineId} is not active`);
   }
 
+  // nexus-node jobs are picked up by polling worker nodes — no adapter dispatch needed
+  if (req.engineId === 'nexus-node') {
+    const job = await prisma.job.create({
+      data: {
+        engineId: req.engineId,
+        jobType: req.jobType,
+        status: 'pending',
+        payload: JSON.stringify(req.payload),
+        requestedBy: req.requestedBy,
+        correlationId,
+      },
+    });
+
+    eventBus.publish({
+      type: 'job.created',
+      timestamp: new Date().toISOString(),
+      payload: { jobId: job.id, engineId: req.engineId, jobType: req.jobType, requestedBy: req.requestedBy },
+    });
+
+    await writeAuditLog({
+      action: 'job.submit',
+      userId: req.requestedBy,
+      engineId: req.engineId,
+      jobId: job.id,
+      details: { jobType: req.jobType, correlationId },
+    });
+
+    return { jobId: job.id, status: 'pending' };
+  }
+
   const adapter = await getAdapter(req.engineId);
   if (!adapter) {
     throw new JobError('ENGINE_NOT_CONFIGURED', `No credentials configured for engine ${req.engineId}`);

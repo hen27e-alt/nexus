@@ -10,6 +10,7 @@ export type NexusEventType =
   | 'engine.degraded'
   | 'server.health'
   | 'node.resources'
+  | 'channel.event'
   | 'notification';
 
 export interface NexusEvent<T = unknown> {
@@ -57,6 +58,24 @@ export interface EngineHealthPayload {
   latencyMs: number;
   version: string | null;
   error: string | null;
+}
+
+export interface NodeResourcesPayload {
+  nodeId: string;
+  name: string;
+  status: 'online' | 'offline' | 'error';
+  cpuPercent: number | null;
+  memUsedMb: number | null;
+  memTotalMb: number | null;
+  activeJobs?: number;
+}
+
+export interface ChannelEventPayload {
+  channelId: string;
+  engineId: string;
+  channelName: string;
+  eventType: string;
+  data: unknown;
 }
 
 export interface NotificationPayload {

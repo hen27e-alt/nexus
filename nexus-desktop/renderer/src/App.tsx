@@ -5,9 +5,10 @@ import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { Engines } from './pages/Engines';
 import { Jobs } from './pages/Jobs';
+import { Channels } from './pages/Channels';
 import { serverApi } from './hooks/useServerApi';
 
-type Page = 'home' | 'engines' | 'jobs' | 'settings';
+type Page = 'home' | 'engines' | 'jobs' | 'channels' | 'settings';
 
 export default function App() {
   return (
@@ -99,6 +100,10 @@ function MainLayout() {
               </span>
             )}
           </button>
+          <button onClick={() => setPage('channels')} className={`nav-item ${page === 'channels' ? 'active' : ''}`}>
+            <span className="nav-icon">⬡</span>
+            <span>Channels</span>
+          </button>
           <button onClick={() => setPage('settings')} className={`nav-item ${page === 'settings' ? 'active' : ''}`}>
             <span className="nav-icon">⚑</span>
             <span>Settings</span>
@@ -130,6 +135,7 @@ function MainLayout() {
         )}
         {page === 'engines' && <Engines />}
         {page === 'jobs' && <Jobs />}
+        {page === 'channels' && <Channels />}
         {page === 'settings' && <Placeholder title="Settings" />}
       </main>
     </div>

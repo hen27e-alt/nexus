@@ -98,10 +98,18 @@ app.on('ready', async () => {
     ) {
       mainWindow?.webContents.send('job:update', event);
     }
+
+    if (event.type === 'node.resources') {
+      mainWindow?.webContents.send('node:resources', event.payload);
+    }
+
+    if (event.type === 'channel.event') {
+      mainWindow?.webContents.send('channel:event', event.payload);
+    }
   });
 });
 
-app.on('window-all-closed', (e: Event) => { e.preventDefault(); });
+app.on('window-all-closed', () => { /* keep alive in system tray */ });
 app.on('activate', () => { mainWindow?.show(); mainWindow?.focus(); });
 
 ipcMain.handle('server:get-status', () => serverClient?.getStatus() ?? { connected: false, version: null, uptime_sec: null });
