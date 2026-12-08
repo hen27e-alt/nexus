@@ -37,6 +37,12 @@ nexus-desktop/build/tray/
 *.tsbuildinfo
 next-env.d.ts
 
+# Prevent compiled output from leaking into src directories
+shared/src/**/*.js
+shared/src/**/*.js.map
+shared/src/**/*.d.ts
+shared/src/**/*.d.ts.map
+
 # OS
 .DS_Store
 Thumbs.db
