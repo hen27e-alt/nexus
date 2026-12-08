@@ -41,7 +41,9 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       where: { firebaseUid: decoded.uid },
     });
 
-    const role = (decoded['nexus_role'] as string) ?? 'operator';
+    const VALID_ROLES = ['admin', 'operator', 'viewer'] as const;
+    const claimedRole = decoded['nexus_role'] as string | undefined;
+    const role = VALID_ROLES.includes(claimedRole as typeof VALID_ROLES[number]) ? claimedRole! : 'viewer';
     const sessionUser = {
       uid: decoded.uid,
       email: decoded.email ?? '',

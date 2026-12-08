@@ -24,8 +24,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: false
   createStartMenuShortcut: true
-  # installerIcon: build/installer.ico     # provide before release build
-  # uninstallerIcon: build/uninstaller.ico # provide before release build
+  installerIcon: build/installer.ico
+  uninstallerIcon: build/uninstaller.ico
   installerHeaderIcon: build/icon.ico
   include: build/installer.nsh
 

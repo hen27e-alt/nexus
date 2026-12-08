@@ -60,6 +60,13 @@ export const engineRoutes: FastifyPluginAsync = async (app) => {
         return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Engine not found' } });
       }
 
+      const VALID_INTEGRATION_STATUSES = ['active', 'planned', 'deprecated', 'disabled'];
+      if (req.body.integrationStatus !== undefined && !VALID_INTEGRATION_STATUSES.includes(req.body.integrationStatus)) {
+        return reply.status(400).send({
+          error: { code: 'VALIDATION_ERROR', message: `integrationStatus must be one of: ${VALID_INTEGRATION_STATUSES.join(', ')}` },
+        });
+      }
+
       const allowedFields = ['integrationStatus', 'description', 'version'] as const;
       const updateData: Record<string, unknown> = {};
       for (const field of allowedFields) {

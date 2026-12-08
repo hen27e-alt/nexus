@@ -342,10 +342,20 @@ server.registerTool(
 // ─── Security helpers ───────────────────────────────────────────────────────
 
 function isSubnetLocal(subnet: string, interfaces: NetworkInterface[]): boolean {
-  const [subnetBase] = subnet.split('/');
+  const [subnetBase, subnetBits] = subnet.split('/');
+  const reqPrefix = parseInt(subnetBits ?? '24', 10);
+  if (isNaN(reqPrefix) || reqPrefix < 1 || reqPrefix > 32) return false;
+  const reqMask = reqPrefix === 32 ? 0xffffffff : (~0 << (32 - reqPrefix)) >>> 0;
+  const reqNet = ipToNum(subnetBase) & reqMask;
+
   return interfaces.some((iface) => {
-    const [ifaceBase] = iface.subnet.split('/');
-    return ipToNum(subnetBase) === ipToNum(ifaceBase);
+    const [ifaceBase, ifaceBits] = iface.subnet.split('/');
+    const ifacePrefix = parseInt(ifaceBits ?? '24', 10);
+    if (isNaN(ifacePrefix)) return false;
+    // Requested subnet must be entirely contained within an interface subnet (prefix >= iface prefix)
+    if (reqPrefix < ifacePrefix) return false;
+    const ifaceMask = ifacePrefix === 32 ? 0xffffffff : (~0 << (32 - ifacePrefix)) >>> 0;
+    return (ipToNum(ifaceBase) & ifaceMask) === (reqNet & ifaceMask);
   });
 }
 

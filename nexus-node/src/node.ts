@@ -158,13 +158,31 @@ async function processJob(job: PendingJob): Promise<void> {
       }
 
       case 'local.exec': {
-        // Execute a shell command (only enabled if explicitly allowed)
+        // Execute a shell command — requires explicit opt-in AND command allowlist
         if (process.env.NEXUS_NODE_ALLOW_EXEC !== '1') {
           await failJob(job.id, 'NOT_ALLOWED', 'local.exec requires NEXUS_NODE_ALLOW_EXEC=1');
           break;
         }
         const cmd = job.payload.command as string;
-        if (!cmd) { await failJob(job.id, 'INVALID_PAYLOAD', 'command required'); break; }
+        if (!cmd || typeof cmd !== 'string') {
+          await failJob(job.id, 'INVALID_PAYLOAD', 'command must be a non-empty string');
+          break;
+        }
+        // Reject shell metacharacters to prevent injection — only simple commands allowed
+        if (/[;&|`$<>\\!\n\r]/.test(cmd)) {
+          await failJob(job.id, 'INVALID_COMMAND', 'command contains disallowed characters (shell metacharacters not permitted)');
+          break;
+        }
+        // Restrict to an allowlist when NEXUS_NODE_EXEC_ALLOWLIST is set
+        const allowlist = process.env.NEXUS_NODE_EXEC_ALLOWLIST;
+        if (allowlist) {
+          const allowed = allowlist.split(',').map((s) => s.trim());
+          const cmdBase = cmd.split(' ')[0];
+          if (!allowed.some((a) => cmdBase === a || cmd.startsWith(a + ' '))) {
+            await failJob(job.id, 'NOT_ALLOWED', `command not in NEXUS_NODE_EXEC_ALLOWLIST`);
+            break;
+          }
+        }
         const output = execSync(cmd, { timeout: 30_000, encoding: 'utf8' });
         await completeJob(job.id, JSON.stringify({ output, exitCode: 0 }));
         break;

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { ServerStatus } from '@nexus/shared';
 import { StatusBadge } from '../components/StatusBadge';
+import { serverApi } from '../hooks/useServerApi';
 
 interface Props {
   serverStatus: ServerStatus;
@@ -10,6 +11,27 @@ interface Props {
 }
 
 export function Dashboard({ serverStatus, engineCount, onlineEngineCount, activeJobCount }: Props) {
+  const [onlineWorkers, setOnlineWorkers] = useState(0);
+  const [totalWorkers, setTotalWorkers] = useState(0);
+
+  useEffect(() => {
+    if (!serverStatus.connected) { setOnlineWorkers(0); setTotalWorkers(0); return; }
+    serverApi.nodes.list().then((nodes) => {
+      setTotalWorkers(nodes.length);
+      setOnlineWorkers(nodes.filter((n) => n.status === 'online').length);
+    }).catch(() => {});
+  }, [serverStatus.connected]);
+
+  useEffect(() => {
+    const unsub = window.nexusAPI.events.onNodeResources(() => {
+      serverApi.nodes.list().then((nodes) => {
+        setTotalWorkers(nodes.length);
+        setOnlineWorkers(nodes.filter((n) => n.status === 'online').length);
+      }).catch(() => {});
+    });
+    return unsub;
+  }, []);
+
   return (
     <div style={styles.wrapper}>
       <h1 style={styles.title}>NEXUS Platform</h1>
@@ -35,7 +57,11 @@ export function Dashboard({ serverStatus, engineCount, onlineEngineCount, active
           value={String(activeJobCount)}
           status={activeJobCount > 0 ? 'active' : 'unconfigured'}
         />
-        <StatCard label="Workers" value="—" status="unconfigured" />
+        <StatCard
+          label="Workers"
+          value={totalWorkers > 0 ? `${onlineWorkers} / ${totalWorkers}` : '—'}
+          status={onlineWorkers > 0 ? 'online' : totalWorkers > 0 ? 'offline' : 'unconfigured'}
+        />
       </div>
     </div>
   );

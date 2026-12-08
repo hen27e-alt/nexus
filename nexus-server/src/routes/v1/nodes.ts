@@ -40,6 +40,12 @@ export const nodeRoutes: FastifyPluginAsync = async (app) => {
       if (!name || !hostname || !token) {
         return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'name, hostname and token are required' } });
       }
+      if (token.length < 32) {
+        return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'token must be at least 32 characters' } });
+      }
+      if (name.length > 128 || hostname.length > 253) {
+        return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'name or hostname too long' } });
+      }
 
       // Upsert by token — same token = same node re-registering after restart
       const node = await prisma.workerNode.upsert({

@@ -160,8 +160,8 @@ export const channelRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  // POST /channels/:id/events — engine posts an event into a channel
-  // This is called by the engine adapter (server-side), not from the browser
+  // POST /channels/:id/events — engine or node posts an event into a channel
+  // Auth: valid user session (operator+) OR a valid node token in X-Node-Token header
   app.post(
     '/channels/:id/events',
     async (
@@ -171,6 +171,18 @@ export const channelRoutes: FastifyPluginAsync = async (app) => {
       }>,
       reply: FastifyReply
     ) => {
+      // Allow authenticated users (operator+) OR a registered node token
+      const nodeToken = req.headers['x-node-token'] as string | undefined;
+      const hasUserAuth = req.user && ['operator', 'admin'].includes(req.user.role);
+      if (!hasUserAuth && nodeToken) {
+        const node = await prisma.workerNode.findUnique({ where: { token: nodeToken } });
+        if (!node) {
+          return reply.status(403).send({ error: { code: 'FORBIDDEN', message: 'Invalid node token' } });
+        }
+      } else if (!hasUserAuth) {
+        return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Authentication required' } });
+      }
+
       const { eventType, payload = {}, source } = req.body ?? {};
       if (!eventType) return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'eventType required' } });
 
