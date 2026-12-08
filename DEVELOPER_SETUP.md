@@ -26,7 +26,66 @@ git checkout feature/phase-1-bootstrap
 pnpm install
 ```
 
-## Development (no installer, no service)
+## Configuration
+
+### 1. Server environment file
+
+Copy `nexus-server/.env.example` to `nexus-server/.env` and fill in:
+
+```powershell
+# In nexus-server/.env:
+
+# DEV_MODE=true bypasses Firebase — no credentials needed for local dev
+NEXUS_DEV_MODE=true
+
+# Generate a secure secret:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+NEXUS_SESSION_SECRET=<generated-value>
+
+# Database (create C:\ProgramData\NEXUS first if it does not exist)
+DATABASE_URL=file:C:/ProgramData/NEXUS/nexus.db
+
+# --- For production (NEXUS_DEV_MODE=false) ---
+# Option A: service account key file
+GOOGLE_APPLICATION_CREDENTIALS=C:\ProgramData\NEXUS\service-account.json
+
+# Option B: gcloud application-default credentials
+# (run: gcloud auth application-default login — no config needed here)
+```
+
+### 2. Renderer environment file
+
+Copy `nexus-desktop/renderer/.env.example` to `nexus-desktop/renderer/.env` and fill in:
+
+```powershell
+# In nexus-desktop/renderer/.env:
+
+# DEV_MODE=true bypasses Firebase client auth
+VITE_DEV_MODE=true
+
+# --- For production (VITE_DEV_MODE=false) ---
+# Get these from: Firebase Console → Project Settings → Your apps → nexus-web → Config
+VITE_FIREBASE_API_KEY=<from-firebase-console>
+VITE_FIREBASE_AUTH_DOMAIN=nexus-2f4bc.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=nexus-2f4bc
+VITE_FIREBASE_STORAGE_BUCKET=nexus-2f4bc.appspot.com
+VITE_FIREBASE_MESSAGING_SENDER_ID=405385224321
+VITE_FIREBASE_APP_ID=<from-firebase-console>
+```
+
+### 3. Database initialisation (first run only)
+
+```powershell
+# Create the data directory
+mkdir C:\ProgramData\NEXUS
+
+cd nexus-server
+pnpm db:generate   # generate Prisma client
+pnpm db:migrate    # create database tables
+pnpm db:seed       # seed engines (LEONIDAS, nexus-node)
+```
+
+## Running in development
 
 **Terminal 1 — NEXUS SERVER:**
 ```powershell
@@ -47,13 +106,19 @@ pnpm dev
 **Terminal 3 — NEXUS NODE (optional):**
 ```powershell
 cd nexus-node
+
+# Set node token (must be at least 32 characters)
+$env:NEXUS_NODE_TOKEN = "my-secure-node-token-at-least-32chars"
+$env:NEXUS_NODE_NAME  = "my-pc"
+
 pnpm dev
-# Starts worker node (Phase 1 stub — no workers yet)
+# Worker registers, sends heartbeats, polls for jobs
 ```
 
 ## Build
 
 ```powershell
+# Full monorepo build
 pnpm build
 ```
 
@@ -69,6 +134,7 @@ The installer:
 1. Installs NEXUS DESKTOP (Electron app)
 2. Registers NEXUS SERVER as a Windows Service (`NEXUS Server`)
 3. Registers NEXUS NODE as a Windows Service (`NEXUS Node`)
+4. Creates `C:\ProgramData\NEXUS` and adds Windows Firewall rules
 
 ## Windows Service Management (after install)
 
@@ -82,33 +148,28 @@ Start-Service "NEXUS Server"
 Stop-Service "NEXUS Server"
 ```
 
-## Database Setup
+## Firebase credentials (production)
+
+1. Go to **Firebase Console** → `nexus-2f4bc` → Project Settings → Service Accounts
+2. Click **Generate new private key** → save the JSON as `C:\ProgramData\NEXUS\service-account.json`
+3. In `nexus-server/.env` set `NEXUS_DEV_MODE=false` and `GOOGLE_APPLICATION_CREDENTIALS=C:\ProgramData\NEXUS\service-account.json`
+4. Go to **Project Settings** → **Your apps** → `nexus-web` → **Config** (SDK setup and config)
+5. Copy `apiKey` and `appId` values into `nexus-desktop/renderer/.env`
+6. Set `VITE_DEV_MODE=false`
+
+## Firestore seed (run once after Firebase credentials are configured)
 
 ```powershell
-cd nexus-server
-# Set DATABASE_URL in .env:
-# DATABASE_URL="file:C:/ProgramData/NEXUS/nexus.db"
-pnpm db:generate
-pnpm db:migrate
-```
-
-## Environment Variables
-
-Copy `.env.example` to `.env` in `nexus-server/`:
-
-```
-NEXUS_PORT=7700
-NEXUS_HOST=127.0.0.1
-NEXUS_DATA_DIR=C:\ProgramData\NEXUS
-DATABASE_URL=file:C:\ProgramData\NEXUS\nexus.db
-NODE_ENV=development
-NEXUS_FIREBASE_PROJECT_ID=nexus-2f4bc
-NEXUS_FIREBASE_SA_PATH=       # path to Firebase service account JSON
-NEXUS_SESSION_SECRET=         # random secret, min 32 chars
+# From repo root — seeds engine definitions into Firestore
+$env:FIREBASE_PROJECT_ID    = "nexus-2f4bc"
+$env:FIREBASE_CLIENT_EMAIL  = "<service-account-email>"
+$env:FIREBASE_PRIVATE_KEY   = "<private-key>"
+npx tsx scripts/seed-engines.ts
 ```
 
 ## Security Notes
 
 - **Never commit `.env` files or service account keys**
-- Engine adapter secrets go in Windows Credential Manager (Phase 2+)
 - The server listens on `127.0.0.1` only — no external exposure
+- Engine adapter tokens go in `.env` only — never reach the browser
+- `NEXUS_DEV_MODE=true` is for local development only — never use in production
