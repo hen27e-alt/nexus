@@ -6,6 +6,7 @@ param(
     [switch]$NoElectron   # start backend only, no UI (for Task Scheduler)
 )
 
+Add-Type -AssemblyName System.Windows.Forms
 $NexusRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LogDir    = "C:\ProgramData\NEXUS\logs"
 $PidFile   = "C:\ProgramData\NEXUS\launcher.pid"
@@ -131,6 +132,27 @@ if ($hiSecret -and -not (Test-Port 8800)) {
     }
 }
 
+
+# ── start HOME SENSING (port 8900) — optional ────────────────────────────────
+
+$sensingSecret = [System.Environment]::GetEnvironmentVariable("NEXUS_ENGINE_SECRET_SENSING", "User")
+if (-not $sensingSecret) {
+    $sensingSecret = [System.Environment]::GetEnvironmentVariable("NEXUS_ENGINE_SECRET_SENSING", "Machine")
+}
+
+if ($sensingSecret -and -not (Test-Port 8900)) {
+    Write-Host "[nexus-sensing] starting..." -ForegroundColor Cyan
+    $sensingDir = "$NexusRoot\nexus-sensing"
+    if (Test-Path "$sensingDir\dist\http-server.js") {
+        $sensingLog = Join-Path $LogDir "nexus-sensing"
+        Start-Process powershell.exe `
+            -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"`$env:NEXUS_ENGINE_SECRET_SENSING='$sensingSecret'; `$env:NEXUS_API_URL='http://127.0.0.1:7700'; node '$sensingDir\dist\http-server.js'`"" `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput "$sensingLog.stdout.log" `
+            -RedirectStandardError  "$sensingLog.stderr.log"
+    }
+}
+
 # ── open UI ───────────────────────────────────────────────────────────────────
 
 if (-not $NoElectron) {
@@ -156,8 +178,7 @@ if ($tsIP) {
     $webRunning = Test-Port 5173
     if (-not $webRunning) {
         Write-Host "[nexus-web] starting on http://${tsIP}:5173" -ForegroundColor Cyan
-        Start-Hidden "nexus-web" "$NexusRoot
-exus-desktop" "pnpm web"
+        Start-Hidden "nexus-web" "$NexusRoot\nexus-desktop" "pnpm web"
         $null = Wait-Port 5173 30
     } else {
         Write-Host "[nexus-web] already running" -ForegroundColor Green
