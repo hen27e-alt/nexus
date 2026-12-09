@@ -1,4 +1,4 @@
-# NEXUS — Install Desktop Shortcut
+# NEXUS - Install Desktop Shortcut
 # Run once: PowerShell -ExecutionPolicy Bypass -File C:\nexus\install-shortcut.ps1
 
 $NexusRoot   = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -13,7 +13,7 @@ if (-not (Test-Path $LauncherPs1)) {
 }
 
 if (-not (Test-Path $IconPath)) {
-    Write-Warning "icon.ico not found — shortcut will use default icon"
+    Write-Warning "icon.ico not found - shortcut will use default icon"
     $IconPath = ""
 }
 
@@ -21,7 +21,7 @@ if (-not (Test-Path $IconPath)) {
 function Save-UserEnv([string]$name, [string]$prompt) {
     $existing = [System.Environment]::GetEnvironmentVariable($name, "User")
     if ($existing) {
-        Write-Host "  $name already set in user environment — skipping." -ForegroundColor DarkGray
+        Write-Host "  $name already set in user environment - skipping." -ForegroundColor DarkGray
         return
     }
     $val = Read-Host "  Enter $prompt (leave blank to skip)"

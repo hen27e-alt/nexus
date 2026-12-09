@@ -34,7 +34,7 @@ function Show-Toast([string]$title, [string]$msg) {
         $template.SelectSingleNode("//text[@id='2']").InnerText = $msg
         $toast = [Windows.UI.Notifications.ToastNotification]::new($template)
         [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("NEXUS").Show($toast)
-    } catch { }  # toast unavailable — silent
+    } catch { }  # toast unavailable - silent
 }
 
 function Start-Hidden([string]$name, [string]$workDir, [string]$cmd) {
@@ -64,7 +64,7 @@ Ensure-Dir $LogDir
 if (Test-Path $PidFile) {
     $oldPid = [int](Get-Content $PidFile -ErrorAction SilentlyContinue)
     if ($oldPid -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
-        Show-Toast "NEXUS" "Already running — bringing window to front."
+        Show-Toast "NEXUS" "Already running - bringing window to front."
         $wsh = New-Object -ComObject WScript.Shell
         $wsh.AppActivate("NEXUS") | Out-Null
         exit 0
@@ -84,14 +84,14 @@ if (Test-Port 7700) {
 
     if (-not (Wait-Port 7700 60)) {
         $msg = "NEXUS backend failed to start. Check C:\ProgramData\NEXUS\logs\nexus-server.stderr.log"
-        [System.Windows.Forms.MessageBox]::Show($msg, "NEXUS — Error", "OK", "Error") | Out-Null
+        [System.Windows.Forms.MessageBox]::Show($msg, "NEXUS - Error", "OK", "Error") | Out-Null
         Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
         exit 1
     }
     Write-Host "[nexus-server] ready on port 7700" -ForegroundColor Green
 }
 
-# ── start LEONIDAS (port 8700) — optional, skipped if token not set ──────────
+# ── start LEONIDAS (port 8700) - optional, skipped if token not set ──────────
 
 $leonidasToken = [System.Environment]::GetEnvironmentVariable("NEXUS_AUTH_TOKEN", "User")
 if (-not $leonidasToken) {
@@ -111,7 +111,7 @@ if ($leonidasToken -and -not (Test-Port 8700)) {
     }
 }
 
-# ── start HOME INSPECTOR (port 8800) — optional ───────────────────────────────
+# ── start HOME INSPECTOR (port 8800) - optional ───────────────────────────────
 
 $hiSecret = [System.Environment]::GetEnvironmentVariable("NEXUS_ENGINE_SECRET_HOME_INSPECTOR", "User")
 if (-not $hiSecret) {
