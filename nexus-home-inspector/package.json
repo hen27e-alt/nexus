@@ -2,7 +2,7 @@
   "name": "@nexus/home-inspector",
   "version": "0.1.0",
   "private": true,
-  "description": "NEXUS HOME INSPECTOR — Local network discovery and Hisense TV detection via MCP",
+  "description": "NEXUS HOME INSPECTOR \u2014 Local network discovery and Hisense TV detection via MCP",
   "main": "dist/index.js",
   "bin": {
     "nexus-home-inspector": "dist/index.js"
@@ -13,11 +13,13 @@
     "typecheck": "tsc --noEmit",
     "clean": "rimraf dist",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "start:http": "node dist/http-server.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
-    "zod": "^3.23.8"
+    "zod": "^3.23.8",
+    "dotenv": "^16.4.5"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
