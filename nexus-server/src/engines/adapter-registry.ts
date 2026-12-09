@@ -6,7 +6,7 @@ import { prisma } from '../db/client';
 const registry = new Map<string, StandardEngineAdapter>();
 
 function buildAdapter(engineId: string, baseUrl: string): StandardEngineAdapter | null {
-  const secret = process.env[`NEXUS_ENGINE_SECRET_${engineId.toUpperCase()}`];
+  const secret = process.env[`NEXUS_ENGINE_SECRET_${engineId.toUpperCase().replace(/-/g, '_')}`];
   if (!secret) return null;
   return new StandardEngineAdapter(engineId, baseUrl, secret);
 }
@@ -35,5 +35,5 @@ export async function listConfiguredEngines(): Promise<string[]> {
   });
   return engines
     .map((e) => e.id)
-    .filter((id) => !!process.env[`NEXUS_ENGINE_SECRET_${id.toUpperCase()}`]);
+    .filter((id) => !!process.env[`NEXUS_ENGINE_SECRET_${id.toUpperCase().replace(/-/g, '_')}`]);
 }

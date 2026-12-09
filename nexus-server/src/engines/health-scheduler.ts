@@ -32,7 +32,7 @@ async function runChecks() {
   }
 
   for (const engine of engines) {
-    const secret = process.env[`NEXUS_ENGINE_SECRET_${engine.id.toUpperCase()}`];
+    const secret = process.env[`NEXUS_ENGINE_SECRET_${engine.id.toUpperCase().replace(/-/g, '_')}`];
     if (!secret) {
       console.warn(`[health-scheduler] no secret for engine ${engine.id} — skipping`);
       continue;
