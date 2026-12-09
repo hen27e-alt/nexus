@@ -10,6 +10,11 @@ export interface NetworkInterface {
 }
 
 export interface DiscoveredDevice {
+  deviceType: string;
+  isInfrastructure: boolean;
+  deviceLabel: string | null;
+  room: string | null;
+  confidence: string;
   ip: string;
   mac: string | null;
   hostname: string | null;

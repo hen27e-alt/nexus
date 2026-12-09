@@ -9,6 +9,8 @@ import { scanPorts, HOME_DEVICE_PORTS } from './discovery/port-scanner.js';
 import { runDiagnostics } from './diagnostics/index.js';
 import { buildReport, formatReportText } from './reporting/index.js';
 import type { DiscoveredDevice, NetworkInterface } from './types.js';
+import { lookupVendor } from './discovery/vendor.js';
+import { fingerprint } from './discovery/fingerprint.js';
 
 const server = new McpServer({
   name: 'nexus-home-inspector',
@@ -101,16 +103,23 @@ server.registerTool(
         services = await scanPorts(ip);
       }
 
+      const _vendor1 = mac ? lookupVendor(mac) : (ssdpInfo?.manufacturer ?? null);
+      const _fp1 = fingerprint({ ip, mac, vendor: _vendor1, ssdp: ssdpInfo, openPorts: services.map((s) => s.port) });
       devices.push({
         ip,
         mac,
         hostname: ssdpInfo?.friendlyName ?? null,
-        vendor: ssdpInfo?.manufacturer ?? null,
+        vendor: _vendor1,
         openPorts: services.map((s) => s.port),
         services,
         discoveredVia,
         ssdpInfo,
         responseTimeMs: pingResult?.latencyMs ?? null,
+        deviceType: _fp1.deviceType,
+        isInfrastructure: _fp1.isInfrastructure,
+        deviceLabel: _fp1.label,
+        room: null,
+        confidence: _fp1.confidence,
       });
     }
 
@@ -311,13 +320,20 @@ server.registerTool(
         services = await scanPorts(ip);
       }
 
+      const _vendor2 = mac ? lookupVendor(mac) : (ssdpInfo?.manufacturer ?? null);
+      const _fp2 = fingerprint({ ip, mac, vendor: _vendor2, ssdp: ssdpInfo, openPorts: services.map((s) => s.port) });
       devices.push({
         ip, mac,
         hostname: ssdpInfo?.friendlyName ?? null,
-        vendor: ssdpInfo?.manufacturer ?? null,
+        vendor: _vendor2,
         openPorts: services.map((s) => s.port),
         services, discoveredVia, ssdpInfo,
         responseTimeMs: pingResult?.latencyMs ?? null,
+        deviceType: _fp2.deviceType,
+        isInfrastructure: _fp2.isInfrastructure,
+        deviceLabel: _fp2.label,
+        room: null,
+        confidence: _fp2.confidence,
       });
     }
 

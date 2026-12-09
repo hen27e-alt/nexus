@@ -27,6 +27,26 @@ export interface ApiResult<T> {
   status?: number;
 }
 
+export async function apiPost<T>(endpoint: string, body: unknown, extraHeaders?: Record<string, string>): Promise<ApiResult<T>> {
+  try {
+    const url = `${API_BASE}${endpoint}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(5000),
+      headers: { 'Content-Type': 'application/json', ...extraHeaders },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      return { ok: false, error: `HTTP ${res.status}`, status: res.status };
+    }
+    const data = await res.json() as { data?: T };
+    return { ok: true, data: data.data ?? (data as T) };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: `Cannot reach NEXUS server at ${API_BASE}: ${msg}` };
+  }
+}
+
 export async function apiGet<T>(endpoint: string, extraHeaders?: Record<string, string>): Promise<ApiResult<T>> {
   try {
     const url = `${API_BASE}${endpoint}`;
@@ -153,10 +173,70 @@ export const TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: {}, required: [] },
     annotations: READ_ONLY_ANNOTATIONS,
   },
+
+  // ─── Home Network tools ──────────────────────────────────────────────────────
+  {
+    name: 'home_network_scan',
+    description: 'Scan the local home network and return all discovered devices with vendor, type, and room assignment. Triggers a live discovery (ping + ARP + SSDP). Takes up to 60 seconds.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        subnet: { type: 'string', description: 'Subnet to scan e.g. 192.168.7.0/24 (auto-detected if omitted)' },
+      },
+      required: [],
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'home_network_devices',
+    description: 'Return current network overview (interfaces, gateway, rooms) without triggering a full scan.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'home_network_topology',
+    description: 'Return the home network topology: local interfaces, gateway IP, and all room assignments.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'home_network_device_details',
+    description: 'Get full details for a specific device: open ports, services, DNS hostname and ping diagnostics.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ip: { type: 'string', description: 'IP address of the device e.g. 192.168.7.1' },
+        include_traceroute: { type: 'boolean', description: 'Include traceroute (slower, default false)' },
+      },
+      required: ['ip'],
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'home_network_health',
+    description: 'Get the health status of the HOME INSPECTOR engine.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'home_network_assign_room',
+    description: 'Assign a network device (by IP) to a named room. Pass empty string to clear the assignment.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ip: { type: 'string', description: 'IP address of the device' },
+        room: { type: 'string', description: 'Room name e.g. Living Room, Bedroom, Kids Room (empty to remove)' },
+      },
+      required: ['ip', 'room'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
 ];
 
 /** Names of all approved read-only tools — the HTTP transport enforces this list server-side. */
-export const READ_ONLY_TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
+export const READ_ONLY_TOOL_NAMES = new Set(
+  TOOLS.filter((t) => t.annotations && (t.annotations as { readOnlyHint?: boolean }).readOnlyHint !== false).map((t) => t.name),
+);
 
 // ─── Tool handlers ────────────────────────────────────────────────────────────
 
@@ -494,6 +574,80 @@ export async function handleGetDiagnostics(extraHeaders?: Record<string, string>
   });
 }
 
+
+// ─── Home Network handlers ───────────────────────────────────────────────────
+
+interface HomeJobResult {
+  id: string;
+  status: string;
+  resultRef?: string | null;
+  errorMessage?: string | null;
+}
+
+async function submitAndPoll(engineId: string, jobType: string, payload: Record<string, unknown>, extraHeaders?: Record<string, string>, maxWaitMs = 90000): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> {
+  const submit = await apiPost<{ jobId: string }>('/jobs', { engineId, jobType, payload }, extraHeaders);
+  if (!submit.ok || !submit.data) return { ok: false, error: submit.error ?? 'Failed to submit job' };
+  const jobId = submit.data.jobId;
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const status = await apiGet<HomeJobResult>(`/jobs/${jobId}`, extraHeaders);
+    if (!status.ok || !status.data) return { ok: false, error: status.error ?? 'Failed to poll job' };
+    const job = status.data;
+    if (job.status === 'completed') {
+      return { ok: true, data: job.resultRef ? JSON.parse(job.resultRef) : {} };
+    }
+    if (job.status === 'failed' || job.status === 'cancelled') {
+      return { ok: false, error: job.errorMessage ?? `Job ${job.status}` };
+    }
+  }
+  return { ok: false, error: `Timed out waiting for job ${jobId}` };
+}
+
+export async function handleHomeNetworkScan(args: { subnet?: string }, extraHeaders?: Record<string, string>) {
+  const result = await submitAndPoll('home-inspector', 'network.discover', { subnet: args.subnet }, extraHeaders);
+  if (!result.ok) return errorText(result.error);
+  return text(result.data);
+}
+
+export async function handleHomeNetworkDevices(extraHeaders?: Record<string, string>) {
+  const result = await submitAndPoll('home-inspector', 'network.overview', {}, extraHeaders, 10000);
+  if (!result.ok) return errorText(result.error);
+  return text(result.data);
+}
+
+export async function handleHomeNetworkTopology(extraHeaders?: Record<string, string>) {
+  const result = await submitAndPoll('home-inspector', 'network.overview', {}, extraHeaders, 10000);
+  if (!result.ok) return errorText(result.error);
+  return text(result.data);
+}
+
+export async function handleHomeNetworkDeviceDetails(args: { ip: string; include_traceroute?: boolean }, extraHeaders?: Record<string, string>) {
+  if (!args.ip) return errorText('ip is required');
+  const [inspectResult, diagResult] = await Promise.all([
+    submitAndPoll('home-inspector', 'device.inspect', { ip: args.ip }, extraHeaders, 30000),
+    submitAndPoll('home-inspector', 'device.diagnose', { ip: args.ip, includeTraceroute: args.include_traceroute ?? false }, extraHeaders, 60000),
+  ]);
+  return text({
+    ip: args.ip,
+    ports: inspectResult.ok ? inspectResult.data : { error: (inspectResult as { ok: false; error: string }).error },
+    diagnostics: diagResult.ok ? diagResult.data : { error: (diagResult as { ok: false; error: string }).error },
+  });
+}
+
+export async function handleHomeNetworkHealth(extraHeaders?: Record<string, string>) {
+  const result = await apiGet('/engines/home-inspector/health', extraHeaders);
+  if (!result.ok) return errorText(result.error ?? 'Failed to get health');
+  return text(result.data);
+}
+
+export async function handleHomeNetworkAssignRoom(args: { ip: string; room: string }, extraHeaders?: Record<string, string>) {
+  if (!args.ip) return errorText('ip is required');
+  const result = await submitAndPoll('home-inspector', 'room.assign', { ip: args.ip, room: args.room }, extraHeaders, 10000);
+  if (!result.ok) return errorText(result.error);
+  return text(result.data);
+}
+
 // ─── Unified dispatch ─────────────────────────────────────────────────────────
 
 /**
@@ -516,6 +670,18 @@ export async function callTool(name: string, args: Record<string, unknown>, extr
       return handleGetProjectInfo();
     case 'nexus_get_diagnostics':
       return handleGetDiagnostics(extraHeaders);
+    case 'home_network_scan':
+      return handleHomeNetworkScan(args as { subnet?: string }, extraHeaders);
+    case 'home_network_devices':
+      return handleHomeNetworkDevices(extraHeaders);
+    case 'home_network_topology':
+      return handleHomeNetworkTopology(extraHeaders);
+    case 'home_network_device_details':
+      return handleHomeNetworkDeviceDetails(args as { ip: string; include_traceroute?: boolean }, extraHeaders);
+    case 'home_network_health':
+      return handleHomeNetworkHealth(extraHeaders);
+    case 'home_network_assign_room':
+      return handleHomeNetworkAssignRoom(args as { ip: string; room: string }, extraHeaders);
     default:
       return errorText(`Unknown tool: ${name}`);
   }
