@@ -96,8 +96,17 @@ function MainLayout() {
 
   const serverStatus = { connected, version, uptime_sec: null };
 
+  const NAV_ITEMS = [
+    { id: 'home' as Page, icon: '◉', label: 'Home' },
+    { id: 'engines' as Page, icon: '⚙', label: 'Engines' },
+    { id: 'jobs' as Page, icon: '▶', label: 'Jobs' },
+    { id: 'channels' as Page, icon: '⬡', label: 'Channels' },
+    { id: 'network' as Page, icon: '⌂', label: 'Network' },
+  ];
+
   return (
     <div className="app">
+      {/* Desktop sidebar */}
       <aside className="sidebar">
         <div className="sidebar-logo">
           <span className="logo-text">NEXUS</span>
@@ -139,6 +148,15 @@ function MainLayout() {
         </div>
       </aside>
 
+      {/* Mobile header */}
+      <div className="mobile-header">
+        <span className="mobile-header-title">NEXUS</span>
+        <div className="mobile-header-status">
+          <span style={{ width: 7, height: 7, borderRadius: '50%', background: connected ? '#22c55e' : '#ef4444', display: 'inline-block' }} />
+          <span>{connected ? 'Online' : 'Offline'}</span>
+        </div>
+      </div>
+
       <main className="content">
         {page === 'home' && (
           <Dashboard
@@ -154,6 +172,16 @@ function MainLayout() {
         {page === 'network' && <HomeInspector />}
         {page === 'settings' && <Placeholder title="Settings" />}
       </main>
+
+      {/* Mobile bottom navigation */}
+      <nav className="mobile-nav">
+        {NAV_ITEMS.map(({ id, icon, label }) => (
+          <button key={id} onClick={() => setPage(id)} className={`mobile-nav-item ${page === id ? 'active' : ''}`}>
+            <span className="mobile-nav-icon">{icon}</span>
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }
