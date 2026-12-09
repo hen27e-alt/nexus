@@ -12,6 +12,7 @@ import { jobRoutes } from './routes/v1/jobs';
 import { nodeRoutes } from './routes/v1/nodes';
 import { channelRoutes } from './routes/v1/channels';
 import { authPlugin } from './auth/middleware';
+import { remoteMcpGuard } from './auth/remote-mcp';
 import { startHealthScheduler, stopHealthScheduler } from './engines/health-scheduler';
 import { eventBus } from './events/bus';
 
@@ -36,6 +37,10 @@ export async function buildServer() {
   });
 
   await app.register(fastifyWebsocket);
+
+  // Remote MCP guard — must run before auth plugin so DEV_MODE block fires first.
+  // No-op for all requests that do not carry X-Nexus-Source: remote-mcp.
+  app.addHook('preHandler', remoteMcpGuard);
 
   // Auth plugin — decorates req.user on every request
   await app.register(authPlugin);

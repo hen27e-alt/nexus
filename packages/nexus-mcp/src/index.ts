@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 /**
- * NEXUS MCP Server
- * Shared AI development bridge for Claude Code and OpenAI Codex.
- * Exposes read-only tools over STDIO transport.
+ * NEXUS MCP Server — STDIO transport
  *
- * Transport: STDIO (local)
- * Backend:   http://127.0.0.1:7700/api/v1  (DEV_MODE — no auth required)
+ * Local-only. Never pipe stdin/stdout to a network socket.
+ * Remote HTTP transport lives in http-server.ts (not yet activated).
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -18,8 +16,9 @@ import {
 import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { validateEngineId } from './security.js';
 
-// ─── Config ─────────────────────────────────────────────────────────────────
+// ─── Config ──────────────────────────────────────────────────────────────────
 
 const API_BASE = process.env.NEXUS_API_URL ?? 'http://127.0.0.1:7700/api/v1';
 const PROJECT_ROOT = process.env.NEXUS_PROJECT_ROOT ?? path.resolve(__dirname, '../../..');
@@ -37,9 +36,7 @@ interface ApiResult<T> {
 async function apiGet<T>(endpoint: string): Promise<ApiResult<T>> {
   try {
     const url = `${API_BASE}${endpoint}`;
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(5000),
-    });
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) {
       return { ok: false, error: `HTTP ${res.status}`, status: res.status };
     }
@@ -52,9 +49,7 @@ async function apiGet<T>(endpoint: string): Promise<ApiResult<T>> {
 }
 
 function text(value: unknown): { content: Array<{ type: 'text'; text: string }> } {
-  return {
-    content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
-  };
+  return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
 }
 
 function errorText(msg: string): { content: Array<{ type: 'text'; text: string }>; isError: true } {
@@ -62,12 +57,21 @@ function errorText(msg: string): { content: Array<{ type: 'text'; text: string }
 }
 
 // ─── Tool definitions ─────────────────────────────────────────────────────────
+// P3: All tools carry read-only MCP annotations so clients know they are safe
+// to run without human confirmation.
+
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  openWorldHint: false,
+} as const;
 
 const TOOLS: Tool[] = [
   {
     name: 'nexus_get_status',
     description: 'Get overall NEXUS platform status: backend availability, version and uptime.',
     inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'nexus_list_engines',
@@ -83,6 +87,7 @@ const TOOLS: Tool[] = [
       },
       required: [],
     },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'nexus_list_jobs',
@@ -96,7 +101,7 @@ const TOOLS: Tool[] = [
         },
         engine_id: {
           type: 'string',
-          description: 'Filter by engine ID',
+          description: 'Filter by engine ID (alphanumeric, hyphen, underscore; max 64 chars)',
         },
         limit: {
           type: 'number',
@@ -105,6 +110,7 @@ const TOOLS: Tool[] = [
       },
       required: [],
     },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'nexus_get_health',
@@ -114,11 +120,12 @@ const TOOLS: Tool[] = [
       properties: {
         engine_id: {
           type: 'string',
-          description: 'Engine ID to get detailed health history for (omit for all engines summary)',
+          description: 'Engine ID to get detailed health history for (alphanumeric, hyphen, underscore; max 64 chars)',
         },
       },
       required: [],
     },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'nexus_get_logs',
@@ -137,16 +144,19 @@ const TOOLS: Tool[] = [
       },
       required: [],
     },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'nexus_get_project_info',
-    description: 'Get repository information: active branch, recent commits, project structure and development phase.',
+    description: 'Get repository information: active branch, recent commit count, project structure and development phase.',
     inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'nexus_get_diagnostics',
     description: 'Run diagnostics: check connectivity, configuration problems, engine integration status and known issues.',
     inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
 ];
 
@@ -218,6 +228,11 @@ async function handleListEngines(args: { status_filter?: string }) {
 }
 
 async function handleListJobs(args: { status?: string; engine_id?: string; limit?: number }) {
+  // P4: Validate engine_id before it reaches the backend query string
+  if (args.engine_id !== undefined && !validateEngineId(args.engine_id)) {
+    return errorText('Invalid engine_id: must contain only alphanumeric characters, hyphens or underscores (max 64 chars)');
+  }
+
   const qs = new URLSearchParams();
   if (args.status && args.status !== 'all') qs.set('status', args.status);
   if (args.engine_id) qs.set('engineId', args.engine_id);
@@ -262,7 +277,12 @@ async function handleListJobs(args: { status?: string; engine_id?: string; limit
 }
 
 async function handleGetHealth(args: { engine_id?: string }) {
-  if (args.engine_id) {
+  if (args.engine_id !== undefined) {
+    // P4: Validate before inserting into URL path
+    if (!validateEngineId(args.engine_id)) {
+      return errorText('Invalid engine_id: must contain only alphanumeric characters, hyphens or underscores (max 64 chars)');
+    }
+
     const history = await apiGet<Array<{
       status: string;
       latencyMs: number;
@@ -279,7 +299,6 @@ async function handleGetHealth(args: { engine_id?: string }) {
     });
   }
 
-  // All engines summary
   const engines = await apiGet<Array<{
     id: string;
     name: string;
@@ -304,8 +323,6 @@ async function handleGetHealth(args: { engine_id?: string }) {
 }
 
 async function handleGetLogs(args: { limit?: number; action_filter?: string }) {
-  // Audit logs come from the backend — the jobs stats endpoint gives aggregate info
-  // We hit /jobs/stats for log-like aggregates since there's no /logs endpoint
   const statsResult = await apiGet<Record<string, Record<string, number>>>('/jobs/stats');
   const healthResult = await apiGet<{ status: string; version: string; uptime_sec: number }>('/health');
 
@@ -337,17 +354,16 @@ async function handleGetLogs(args: { limit?: number; action_filter?: string }) {
 function handleGetProjectInfo() {
   const info: Record<string, unknown> = {
     project: 'NEXUS Platform',
-    root: PROJECT_ROOT,
+    // B3: filesystem path omitted — do not expose C:\nexus or /home/user/nexus
   };
 
-  // Git info
+  // Git info — B3: raw commit messages omitted; only count and short hash returned
   try {
     info.git = {
       branch: execSync('git rev-parse --abbrev-ref HEAD', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim(),
       commit: execSync('git rev-parse --short HEAD', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim(),
-      recent_commits: execSync('git log --oneline -5', { cwd: PROJECT_ROOT, encoding: 'utf8' })
-        .trim()
-        .split('\n'),
+      // recent_commits_count only — messages may contain sensitive information
+      recent_commits_count: execSync('git rev-list --count HEAD', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim(),
       status: execSync('git status --short', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim() || 'clean',
     };
   } catch {
@@ -373,7 +389,7 @@ function handleGetProjectInfo() {
     info.current_phase = 'unknown';
   }
 
-  // Key config files
+  // Key config files — presence only, not content
   info.config_files = [
     'pnpm-workspace.yaml',
     'tsconfig.base.json',
@@ -399,7 +415,7 @@ async function handleGetDiagnostics() {
   diagnostics.push({
     check: 'backend_connectivity',
     status: health.ok ? 'ok' : 'error',
-    detail: health.ok ? `Server reachable at ${API_BASE}` : health.error!,
+    detail: health.ok ? 'Server reachable' : (health.error ?? 'unreachable'),
   });
 
   // 2. Engine configuration
@@ -413,52 +429,53 @@ async function handleGetDiagnostics() {
         status: unconfigured.length > 0 ? 'warn' : 'ok',
         detail: unconfigured.length === 0
           ? `All ${engines.data.length} engines configured`
-          : `${unconfigured.length} engine(s) unconfigured: ${unconfigured.map((e) => e.id).join(', ')}`,
+          : `${unconfigured.length} of ${engines.data.length} engine(s) not yet configured`,
       });
       if (planned.length > 0) {
         diagnostics.push({
           check: 'engine_integration_planned',
           status: 'warn',
-          detail: `${planned.length} engine(s) in planned state: ${planned.map((e) => e.id).join(', ')} — requires API URL and secret`,
+          detail: `${planned.length} engine(s) in planned state — requires API URL and secret`,
         });
       }
     }
   }
 
-  // 3. Environment variables (existence only, never values)
-  const requiredEnvKeys = ['NEXUS_SESSION_SECRET', 'NEXUS_DEV_MODE'];
-  const optionalEnvKeys = [
-    'NEXUS_FIREBASE_PROJECT_ID',
-    'NEXUS_FIREBASE_SA_PATH',
-    'NEXUS_ENGINE_SECRET_LEONIDAS',
-    'NEXUS_ENGINE_SECRET_ZOULA',
-    'NEXUS_ENGINE_SECRET_ALPHA',
-  ];
-
-  const missingRequired = requiredEnvKeys.filter((k) => !process.env[k]);
+  // 3. Required env vars — existence only, never names of secret vars
+  const missingRequired = (['NEXUS_SESSION_SECRET', 'NEXUS_DEV_MODE'] as const)
+    .filter((k) => !process.env[k]);
   diagnostics.push({
     check: 'required_env_vars',
     status: missingRequired.length > 0 ? 'warn' : 'ok',
     detail: missingRequired.length === 0
       ? 'All required env vars present'
-      : `Missing: ${missingRequired.join(', ')} (server may still work in dev mode)`,
+      : 'Some required env vars missing (server may still work in dev mode)',
   });
 
-  const missingOptional = optionalEnvKeys.filter((k) => !process.env[k]);
-  if (missingOptional.length > 0) {
-    diagnostics.push({
-      check: 'optional_env_vars',
-      status: 'warn',
-      detail: `Not set (engines will not get health-checked): ${missingOptional.join(', ')}`,
-    });
-  }
+  // B2: Engine secrets — count only, never names or values
+  const secretVarCount = 3; // LEONIDAS, ZOULA, ALPHA
+  const configuredSecrets = (['NEXUS_ENGINE_SECRET_LEONIDAS', 'NEXUS_ENGINE_SECRET_ZOULA', 'NEXUS_ENGINE_SECRET_ALPHA'] as const)
+    .filter((k) => !!process.env[k]).length;
+  diagnostics.push({
+    check: 'engine_secrets',
+    status: configuredSecrets === secretVarCount ? 'ok' : 'warn',
+    detail: `${configuredSecrets} of ${secretVarCount} engine secrets configured`,
+  });
+
+  // B2: Firebase config — presence only
+  const firebaseConfigured = !!process.env['NEXUS_FIREBASE_PROJECT_ID'] || !!process.env['NEXUS_FIREBASE_SA_PATH'];
+  diagnostics.push({
+    check: 'firebase_config',
+    status: firebaseConfigured ? 'ok' : 'warn',
+    detail: firebaseConfigured ? 'Firebase config present' : 'Firebase config not set (dev mode only)',
+  });
 
   // 4. Dev mode status
   const devMode = process.env.NEXUS_DEV_MODE === 'true';
   diagnostics.push({
     check: 'dev_mode',
     status: devMode ? 'warn' : 'ok',
-    detail: devMode ? 'DEV_MODE enabled — all requests auto-authenticated as dev-admin' : 'Production auth mode',
+    detail: devMode ? 'DEV_MODE enabled — remote HTTP MCP access is blocked' : 'Production auth mode',
   });
 
   // 5. Failed jobs
@@ -537,7 +554,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  // Log only to stderr so it doesn't corrupt the STDIO JSON-RPC stream
   console.error(`[nexus-mcp] started v${SERVER_VERSION} → ${API_BASE}`);
 }
 

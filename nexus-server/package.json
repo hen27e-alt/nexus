@@ -15,7 +15,9 @@
     "service:stop": "node dist/service.js --stop",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
-    "db:seed": "ts-node --transpile-only --project tsconfig.json src/seed.ts"
+    "db:seed": "ts-node --transpile-only --project tsconfig.json src/seed.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@fastify/cookie": "^9.4.0",
@@ -36,6 +38,7 @@
     "prisma": "^5.22.0",
     "rimraf": "^6.0.0",
     "ts-node": "^10.9.2",
-    "typescript": "^5.5.0"
+    "typescript": "^5.5.0",
+    "vitest": "^2.1.0"
   }
 }
