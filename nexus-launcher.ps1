@@ -11,6 +11,20 @@ $NexusRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LogDir    = "C:\ProgramData\NEXUS\logs"
 $PidFile   = "C:\ProgramData\NEXUS\launcher.pid"
 $IconPath  = Join-Path $NexusRoot "nexus-desktop\build\icon.ico"
+$ErrorLog  = "C:\ProgramData\NEXUS\launcher-error.log"
+
+# Ensure log directory exists early
+if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir -Force | Out-Null }
+
+# Global error handler - writes to log and shows message box
+trap {
+    $errMsg = "NEXUS Launcher Error:`n$($_.Exception.Message)`n`nAt: $($_.InvocationInfo.PositionMessage)"
+    $errMsg | Out-File -FilePath $ErrorLog -Encoding utf8 -Append
+    [System.Windows.Forms.MessageBox]::Show($errMsg, "NEXUS - Error", "OK", "Error") | Out-Null
+    exit 1
+}
+
+Start-Transcript -Path "C:\ProgramData\NEXUS\launcher.log" -Append -NoClobber -ErrorAction SilentlyContinue
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
