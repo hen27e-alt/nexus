@@ -51,16 +51,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function devLogin() {
     try {
-      const res = await fetch('http://127.0.0.1:7700/api/v1/auth/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({}),
+      const res = await fetch('http://127.0.0.1:7700/api/v1/health');
+      if (!res.ok) throw new Error(`Server returned ${res.status}`);
+      setState({
+        user: { uid: 'dev-admin', email: 'dev@nexus.local', role: 'admin', displayName: 'Dev Admin' },
+        loading: false,
+        error: null,
       });
-      const json = await res.json() as { data: { user: NexusUser } };
-      setState({ user: json.data.user, loading: false, error: null });
-    } catch {
-      setState({ user: null, loading: false, error: 'Failed to connect to NEXUS Server' });
+    } catch (err) {
+      console.error('[devLogin] failed:', err);
+      setState({ user: null, loading: false, error: 'Cannot reach NEXUS Server at 127.0.0.1:7700' });
     }
   }
 

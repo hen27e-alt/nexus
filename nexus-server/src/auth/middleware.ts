@@ -13,14 +13,13 @@ export const authPlugin: FastifyPluginAsync = fp(async (app) => {
   app.decorateRequest('user', null);
 
   app.addHook('preHandler', async (req, _reply) => {
-    const token = req.cookies?.['nexus-session'];
-    if (!token) return;
-
-    if (DEV_MODE && token === 'dev-session') {
+    if (DEV_MODE) {
       req.user = DEV_USER;
       return;
     }
 
+    const token = req.cookies?.['nexus-session'];
+    if (!token) return;
     req.user = await getSession(token);
   });
 });
