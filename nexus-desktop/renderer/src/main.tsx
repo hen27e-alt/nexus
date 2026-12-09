@@ -10,8 +10,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 );
 
 // Register service worker (web mode only — not in Electron)
-if ('serviceWorker' in navigator && !('nexusAPI' in window)) {
-  window.addEventListener('load', () => {
+if ('serviceWorker' in navigator && typeof window !== 'undefined' && !('nexusAPI' in (window as unknown as Record<string, unknown>))) {
+  (window as Window).addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }

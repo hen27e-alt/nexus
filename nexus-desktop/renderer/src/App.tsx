@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import type { ServerStatus, NexusEvent } from '@nexus/shared';
+import React, { useEffect, useState, useCallback } from 'react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
@@ -10,6 +9,8 @@ import { HomeInspector } from './pages/HomeInspector';
 import { serverApi } from './hooks/useServerApi';
 
 type Page = 'home' | 'engines' | 'jobs' | 'channels' | 'network' | 'settings';
+
+const IS_ELECTRON = typeof window !== 'undefined' && 'nexusAPI' in window;
 
 export default function App() {
   return (
@@ -37,38 +38,63 @@ function AppShell() {
 function MainLayout() {
   const { user, logout } = useAuth();
   const [page, setPage] = useState<Page>('home');
-  const [serverStatus, setServerStatus] = useState<ServerStatus>({ connected: false, version: null, uptime_sec: null });
+  const [connected, setConnected] = useState(false);
+  const [version, setVersion] = useState<string | null>(null);
   const [engineCount, setEngineCount] = useState(0);
   const [onlineEngineCount, setOnlineEngineCount] = useState(0);
   const [activeJobCount, setActiveJobCount] = useState(0);
 
-  useEffect(() => {
-    window.nexusAPI.server.getStatus().then(setServerStatus);
-    const unsub = window.nexusAPI.events.onServerStatus(setServerStatus);
-    return unsub;
-  }, []);
-
-  useEffect(() => {
-    if (!serverStatus.connected) return;
-    Promise.all([
-      serverApi.engines.list(),
-      serverApi.jobs.list({ status: 'running', limit: 200 }),
-    ]).then(([engines, activeJobs]) => {
+  // Web mode: poll server status every 30s
+  const pollStatus = useCallback(async () => {
+    try {
+      const engines = await serverApi.engines.list();
+      setConnected(true);
       setEngineCount(engines.length);
       setOnlineEngineCount(engines.filter((e) => e.operationalStatus === 'online').length);
-      setActiveJobCount(activeJobs.length);
-    }).catch(() => {});
-  }, [serverStatus.connected]);
+    } catch {
+      setConnected(false);
+    }
+    try {
+      const jobs = await serverApi.jobs.list({ status: 'running', limit: 200 });
+      setActiveJobCount(jobs.length);
+    } catch { /* ignore */ }
+  }, []);
 
   useEffect(() => {
-    const unsub = window.nexusAPI.events.onJobUpdate((event: NexusEvent) => {
-      if (event.type === 'job.created') setActiveJobCount((n) => n + 1);
-      if (event.type === 'job.completed' || event.type === 'job.failed') {
-        setActiveJobCount((n) => Math.max(0, n - 1));
-      }
-    });
-    return unsub;
-  }, []);
+    if (IS_ELECTRON) {
+      // Electron mode: use IPC bridge
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const api = (window as any).nexusAPI;
+      api.server.getStatus().then((s: { connected: boolean; version: string | null }) => {
+        setConnected(s.connected);
+        setVersion(s.version);
+      });
+      const unsub1 = api.server.onServerStatus((s: { connected: boolean; version: string | null }) => {
+        setConnected(s.connected);
+        setVersion(s.version);
+      });
+      const unsub2 = api.events.onJobUpdate((event: { type: string }) => {
+        if (event.type === 'job.created') setActiveJobCount((n) => n + 1);
+        if (event.type === 'job.completed' || event.type === 'job.failed') {
+          setActiveJobCount((n) => Math.max(0, n - 1));
+        }
+      });
+      return () => { unsub1(); unsub2(); };
+    } else {
+      // Web mode: poll
+      void pollStatus();
+      const interval = setInterval(() => { void pollStatus(); }, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [pollStatus]);
+
+  useEffect(() => {
+    if (connected && !IS_ELECTRON) {
+      void pollStatus();
+    }
+  }, [connected, pollStatus]);
+
+  const serverStatus = { connected, version, uptime_sec: null };
 
   return (
     <div className="app">
@@ -79,49 +105,33 @@ function MainLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          <button onClick={() => setPage('home')} className={`nav-item ${page === 'home' ? 'active' : ''}`}>
-            <span className="nav-icon">◉</span>
-            <span>Home</span>
-          </button>
-          <button onClick={() => setPage('engines')} className={`nav-item ${page === 'engines' ? 'active' : ''}`}>
-            <span className="nav-icon">⚙</span>
-            <span>Engines</span>
-            {onlineEngineCount > 0 && (
-              <span style={{ marginLeft: 'auto', fontSize: 10, color: '#22c55e', background: '#052e16', borderRadius: 10, padding: '1px 6px' }}>
-                {onlineEngineCount}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setPage('jobs')} className={`nav-item ${page === 'jobs' ? 'active' : ''}`}>
-            <span className="nav-icon">▶</span>
-            <span>Jobs</span>
-            {activeJobCount > 0 && (
-              <span style={{ marginLeft: 'auto', fontSize: 10, color: '#06b6d4', background: '#0c2a3a', borderRadius: 10, padding: '1px 6px' }}>
-                {activeJobCount}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setPage('channels')} className={`nav-item ${page === 'channels' ? 'active' : ''}`}>
-            <span className="nav-icon">⬡</span>
-            <span>Channels</span>
-          </button>
-          <button onClick={() => setPage('network')} className={`nav-item ${page === 'network' ? 'active' : ''}`}>
-            <span className="nav-icon">⌂</span>
-            <span>Network</span>
-          </button>
-          <button onClick={() => setPage('settings')} className={`nav-item ${page === 'settings' ? 'active' : ''}`}>
-            <span className="nav-icon">⚑</span>
-            <span>Settings</span>
-          </button>
+          {([
+            { id: 'home', icon: '◉', label: 'Home' },
+            { id: 'engines', icon: '⚙', label: 'Engines', badge: onlineEngineCount > 0 ? String(onlineEngineCount) : null, badgeColor: '#22c55e', badgeBg: '#052e16' },
+            { id: 'jobs', icon: '▶', label: 'Jobs', badge: activeJobCount > 0 ? String(activeJobCount) : null, badgeColor: '#06b6d4', badgeBg: '#0c2a3a' },
+            { id: 'channels', icon: '⬡', label: 'Channels' },
+            { id: 'network', icon: '⌂', label: 'Network' },
+            { id: 'settings', icon: '⚑', label: 'Settings' },
+          ] as Array<{ id: Page; icon: string; label: string; badge?: string | null; badgeColor?: string; badgeBg?: string }>).map(({ id, icon, label, badge, badgeColor, badgeBg }) => (
+            <button key={id} onClick={() => setPage(id)} className={`nav-item ${page === id ? 'active' : ''}`}>
+              <span className="nav-icon">{icon}</span>
+              <span>{label}</span>
+              {badge && (
+                <span style={{ marginLeft: 'auto', fontSize: 10, color: badgeColor, background: badgeBg, borderRadius: 10, padding: '1px 6px' }}>
+                  {badge}
+                </span>
+              )}
+            </button>
+          ))}
         </nav>
 
         <div className="sidebar-footer">
-          <div className={`server-indicator ${serverStatus.connected ? 'connected' : 'disconnected'}`}>
+          <div className={`server-indicator ${connected ? 'connected' : 'disconnected'}`}>
             <span className="indicator-dot" />
-            <span>{serverStatus.connected ? `v${serverStatus.version}` : 'Server offline'}</span>
+            <span>{connected ? (version ? `v${version}` : 'Online') : 'Server offline'}</span>
           </div>
           <button
-            onClick={logout}
+            onClick={() => { void logout(); }}
             style={{ marginTop: 8, fontSize: 11, color: '#4b5563', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
           >
             Sign out ({user?.email})
