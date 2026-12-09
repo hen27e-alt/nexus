@@ -160,7 +160,7 @@ if ($sensingSecret -and -not (Test-Port 8900)) {
     if (Test-Path "$sensingDir\dist\http-server.js") {
         $sensingLog = Join-Path $LogDir "nexus-sensing"
         Start-Process powershell.exe `
-            -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"`$env:NEXUS_ENGINE_SECRET_SENSING='$sensingSecret'; `$env:NEXUS_API_URL='http://127.0.0.1:7700'; node '$sensingDir\dist\http-server.js'`"" `
+            -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"`$env:NEXUS_ENGINE_SECRET_SENSING='$($sensingSecret)'; `$env:NEXUS_API_URL='http://127.0.0.1:7700'; node '$($sensingDir)\dist\http-server.js'`"" `
             -WindowStyle Hidden `
             -RedirectStandardOutput "$sensingLog.stdout.log" `
             -RedirectStandardError  "$sensingLog.stderr.log"
