@@ -2,7 +2,7 @@
   "name": "@nexus/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "NEXUS DESKTOP — Windows system tray application",
+  "description": "NEXUS DESKTOP \u2014 Windows system tray application",
   "main": "dist/electron/main.js",
   "scripts": {
     "dev": "pnpm electron:build && concurrently -k \"pnpm renderer:dev\" \"pnpm electron:start\"",
@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.electron.json && tsc --noEmit -p renderer/tsconfig.json",
     "clean": "rimraf dist out",
     "pack": "electron-builder --dir",
-    "dist:win": "electron-builder --win"
+    "dist:win": "electron-builder --win",
+    "web": "vite renderer --host"
   },
   "dependencies": {
     "@nexus/shared": "workspace:*",

@@ -28,7 +28,14 @@ export async function buildServer() {
   });
 
   await app.register(fastifyCors, {
-    origin: ['app://nexus-desktop', 'http://localhost:5173'],
+    origin: (origin, cb) => {
+      // Allow Electron, local dev, and Tailscale (100.x.x.x)
+      const allowed = !origin
+        || origin === 'app://nexus-desktop'
+        || origin === 'http://localhost:5173'
+        || /^http:\/\/100\.\d+\.\d+\.\d+:\d+$/.test(origin);
+      cb(null, allowed);
+    },
     credentials: true,
   });
 

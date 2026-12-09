@@ -146,8 +146,32 @@ if (-not $NoElectron) {
     }
 }
 
+# ── Tailscale web mode ───────────────────────────────────────────────────────
+
+$tsIP = (Get-NetIPAddress -AddressFamily IPv4 |
+    Where-Object { $_.IPAddress -like "100.*" } |
+    Select-Object -First 1).IPAddress
+
+if ($tsIP) {
+    $webRunning = Test-Port 5173
+    if (-not $webRunning) {
+        Write-Host "[nexus-web] starting on http://${tsIP}:5173" -ForegroundColor Cyan
+        Start-Hidden "nexus-web" "$NexusRoot
+exus-desktop" "pnpm web"
+        $null = Wait-Port 5173 30
+    } else {
+        Write-Host "[nexus-web] already running" -ForegroundColor Green
+    }
+} else {
+    Write-Host "[nexus-web] Tailscale not connected — skipping web mode" -ForegroundColor Yellow
+}
+
 Write-Host ""
 Write-Host "NEXUS is running." -ForegroundColor Green
+Write-Host "  Desktop : Electron app"
+if ($tsIP) {
+    Write-Host "  Mobile  : http://${tsIP}:5173" -ForegroundColor Cyan
+}
 Write-Host "  Backend : http://127.0.0.1:7700"
 Write-Host "  Logs    : $LogDir"
 
