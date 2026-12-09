@@ -13,7 +13,9 @@ export function Engines() {
 
   // Refresh on engine.health events from WebSocket
   useEffect(() => {
-    const unsub = window.nexusAPI.events.onEngineHealth(() => {
+    const IS_ELECTRON = typeof window !== "undefined" && "nexusAPI" in window;
+    if (!IS_ELECTRON) return;
+    const unsub = (window as any).nexusAPI.events.onEngineHealth(() => {
       loadEngines();
     });
     return unsub;

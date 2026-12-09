@@ -30,7 +30,9 @@ export function Channels() {
   }, [load]);
 
   useEffect(() => {
-    const unsub = window.nexusAPI.events.onChannelEvent(() => { load().catch(() => {}); });
+    const IS_ELECTRON = typeof window !== "undefined" && "nexusAPI" in window;
+    if (!IS_ELECTRON) return;
+    const unsub = (window as any).nexusAPI.events.onChannelEvent(() => { load().catch(() => {}); });
     return unsub;
   }, [load]);
 

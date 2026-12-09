@@ -23,7 +23,9 @@ export function Dashboard({ serverStatus, engineCount, onlineEngineCount, active
   }, [serverStatus.connected]);
 
   useEffect(() => {
-    const unsub = window.nexusAPI.events.onNodeResources(() => {
+    const IS_ELECTRON = typeof window !== "undefined" && "nexusAPI" in window;
+    if (!IS_ELECTRON) return;
+    const unsub = (window as any).nexusAPI.events.onNodeResources(() => {
       serverApi.nodes.list().then((nodes) => {
         setTotalWorkers(nodes.length);
         setOnlineWorkers(nodes.filter((n) => n.status === 'online').length);

@@ -36,7 +36,9 @@ export function Jobs() {
 
   // Live updates via WebSocket
   useEffect(() => {
-    const unsub = window.nexusAPI.events.onJobUpdate((event: NexusEvent) => {
+    const IS_ELECTRON = typeof window !== "undefined" && "nexusAPI" in window;
+    if (!IS_ELECTRON) return;
+    const unsub = (window as any).nexusAPI.events.onJobUpdate((event: NexusEvent) => {
       if (event.type === 'job.created') {
         reload();
       } else if (
