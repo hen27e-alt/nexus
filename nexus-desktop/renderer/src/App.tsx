@@ -8,15 +8,37 @@ import { Channels } from './pages/Channels';
 import { HomeInspector } from './pages/HomeInspector';
 import { serverApi } from './hooks/useServerApi';
 
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{ padding: 32, background: '#0a0f1e', color: '#f87171', minHeight: '100vh', fontFamily: 'monospace', fontSize: 13 }}>
+          <div style={{ marginBottom: 12, fontSize: 16, fontWeight: 700 }}>NEXUS — Render Error</div>
+          <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{this.state.error.message}</pre>
+          <pre style={{ marginTop: 8, color: '#6b7280', whiteSpace: 'pre-wrap' }}>{this.state.error.stack}</pre>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 type Page = 'home' | 'engines' | 'jobs' | 'channels' | 'network' | 'settings';
 
 const IS_ELECTRON = typeof window !== 'undefined' && 'nexusAPI' in window;
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppShell />
-    </AuthProvider>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </AppErrorBoundary>
   );
 }
 

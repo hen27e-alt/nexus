@@ -6,7 +6,7 @@
   "main": "dist/electron/main.js",
   "scripts": {
     "dev": "pnpm electron:build && concurrently -k \"pnpm renderer:dev\" \"pnpm electron:start\"",
-    "renderer:dev": "vite renderer",
+    "renderer:dev": "vite renderer --host",
     "electron:start": "wait-on http://localhost:5173 && electron .",
     "build": "pnpm renderer:build && pnpm electron:build",
     "renderer:build": "vite build renderer",
