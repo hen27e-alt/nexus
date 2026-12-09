@@ -3,7 +3,7 @@ import path from 'path';
 import { TrayManager } from './tray';
 import { ServerClient } from './server-client';
 
-const isDev = process.env.NODE_ENV === 'development';
+const isDev = !app.isPackaged || process.env.NODE_ENV === 'development';
 
 let mainWindow: BrowserWindow | null = null;
 let trayManager: TrayManager | null = null;
