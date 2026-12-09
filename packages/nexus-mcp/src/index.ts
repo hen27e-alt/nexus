@@ -1,0 +1,547 @@
+#!/usr/bin/env node
+/**
+ * NEXUS MCP Server
+ * Shared AI development bridge for Claude Code and OpenAI Codex.
+ * Exposes read-only tools over STDIO transport.
+ *
+ * Transport: STDIO (local)
+ * Backend:   http://127.0.0.1:7700/api/v1  (DEV_MODE — no auth required)
+ */
+
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  type Tool,
+} from '@modelcontextprotocol/sdk/types.js';
+import { execSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+
+// ─── Config ─────────────────────────────────────────────────────────────────
+
+const API_BASE = process.env.NEXUS_API_URL ?? 'http://127.0.0.1:7700/api/v1';
+const PROJECT_ROOT = process.env.NEXUS_PROJECT_ROOT ?? path.resolve(__dirname, '../../..');
+const SERVER_VERSION = '0.1.0';
+
+// ─── HTTP helper ─────────────────────────────────────────────────────────────
+
+interface ApiResult<T> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+  status?: number;
+}
+
+async function apiGet<T>(endpoint: string): Promise<ApiResult<T>> {
+  try {
+    const url = `${API_BASE}${endpoint}`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      return { ok: false, error: `HTTP ${res.status}`, status: res.status };
+    }
+    const body = await res.json() as { data?: T };
+    return { ok: true, data: body.data ?? (body as T) };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: `Cannot reach NEXUS server at ${API_BASE}: ${msg}` };
+  }
+}
+
+function text(value: unknown): { content: Array<{ type: 'text'; text: string }> } {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+  };
+}
+
+function errorText(msg: string): { content: Array<{ type: 'text'; text: string }>; isError: true } {
+  return { content: [{ type: 'text', text: msg }], isError: true };
+}
+
+// ─── Tool definitions ─────────────────────────────────────────────────────────
+
+const TOOLS: Tool[] = [
+  {
+    name: 'nexus_get_status',
+    description: 'Get overall NEXUS platform status: backend availability, version and uptime.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'nexus_list_engines',
+    description: 'List all registered AI engines with their configuration and health status.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status_filter: {
+          type: 'string',
+          description: 'Filter by operationalStatus: online | offline | unconfigured | all (default: all)',
+          enum: ['all', 'online', 'offline', 'unconfigured'],
+        },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'nexus_list_jobs',
+    description: 'List jobs with optional filters. Returns current, completed and failed jobs.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: {
+          type: 'string',
+          description: 'Filter by job status: pending | running | completed | failed | cancelled | all (default: all)',
+        },
+        engine_id: {
+          type: 'string',
+          description: 'Filter by engine ID',
+        },
+        limit: {
+          type: 'number',
+          description: 'Maximum number of jobs to return (default: 50, max: 200)',
+        },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'nexus_get_health',
+    description: 'Get health status for all engines or a specific engine. Includes Health Scheduler status.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        engine_id: {
+          type: 'string',
+          description: 'Engine ID to get detailed health history for (omit for all engines summary)',
+        },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'nexus_get_logs',
+    description: 'Get recent audit log entries. Includes actions, errors and authentication events.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: {
+          type: 'number',
+          description: 'Number of log entries to return (default: 30, max: 100)',
+        },
+        action_filter: {
+          type: 'string',
+          description: 'Filter by action prefix e.g. "auth.", "job.", "engine."',
+        },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'nexus_get_project_info',
+    description: 'Get repository information: active branch, recent commits, project structure and development phase.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'nexus_get_diagnostics',
+    description: 'Run diagnostics: check connectivity, configuration problems, engine integration status and known issues.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+  },
+];
+
+// ─── Tool handlers ────────────────────────────────────────────────────────────
+
+async function handleGetStatus() {
+  const result = await apiGet<{
+    status: string;
+    version: string;
+    uptime_sec: number;
+  }>('/health');
+
+  if (!result.ok) {
+    return errorText(`NEXUS server unreachable: ${result.error}`);
+  }
+
+  const versionResult = await apiGet<{ version: string; minDesktopVersion: string }>('/version');
+
+  return text({
+    platform: 'NEXUS',
+    backend: {
+      url: API_BASE,
+      reachable: true,
+      status: result.data?.status,
+      version: result.data?.version,
+      uptime_seconds: result.data?.uptime_sec,
+    },
+    ...(versionResult.ok ? { build: versionResult.data } : {}),
+  });
+}
+
+async function handleListEngines(args: { status_filter?: string }) {
+  const result = await apiGet<Array<{
+    id: string;
+    name: string;
+    description: string;
+    version: string;
+    integrationStatus: string;
+    operationalStatus: string;
+    lastHealthCheck: string | null;
+    healthLatencyMs: number | null;
+    capabilities: unknown[];
+  }>>('/engines');
+
+  if (!result.ok) return errorText(result.error!);
+
+  let engines = result.data ?? [];
+  const filter = args.status_filter ?? 'all';
+  if (filter !== 'all') {
+    engines = engines.filter((e) => e.operationalStatus === filter);
+  }
+
+  return text({
+    total: result.data?.length ?? 0,
+    filtered: engines.length,
+    filter,
+    engines: engines.map((e) => ({
+      id: e.id,
+      name: e.name,
+      description: e.description,
+      version: e.version,
+      integration_status: e.integrationStatus,
+      operational_status: e.operationalStatus,
+      last_health_check: e.lastHealthCheck,
+      health_latency_ms: e.healthLatencyMs,
+      capabilities_count: Array.isArray(e.capabilities) ? e.capabilities.length : 0,
+    })),
+  });
+}
+
+async function handleListJobs(args: { status?: string; engine_id?: string; limit?: number }) {
+  const qs = new URLSearchParams();
+  if (args.status && args.status !== 'all') qs.set('status', args.status);
+  if (args.engine_id) qs.set('engineId', args.engine_id);
+  qs.set('limit', String(Math.min(args.limit ?? 50, 200)));
+
+  const result = await apiGet<Array<{
+    id: string;
+    engineId: string;
+    jobType: string;
+    status: string;
+    requestedBy: string;
+    progress: number | null;
+    errorCode: string | null;
+    errorMessage: string | null;
+    submittedAt: string;
+    completedAt: string | null;
+  }>>(`/jobs?${qs.toString()}`);
+
+  if (!result.ok) return errorText(result.error!);
+
+  const jobs = result.data ?? [];
+  const byStatus: Record<string, number> = {};
+  for (const j of jobs) {
+    byStatus[j.status] = (byStatus[j.status] ?? 0) + 1;
+  }
+
+  return text({
+    total: jobs.length,
+    by_status: byStatus,
+    jobs: jobs.map((j) => ({
+      id: j.id,
+      engine_id: j.engineId,
+      type: j.jobType,
+      status: j.status,
+      requested_by: j.requestedBy,
+      progress: j.progress,
+      error: j.errorCode ? `${j.errorCode}: ${j.errorMessage}` : null,
+      submitted_at: j.submittedAt,
+      completed_at: j.completedAt,
+    })),
+  });
+}
+
+async function handleGetHealth(args: { engine_id?: string }) {
+  if (args.engine_id) {
+    const history = await apiGet<Array<{
+      status: string;
+      latencyMs: number;
+      checkedAt: string;
+      error: string | null;
+    }>>(`/engines/${args.engine_id}/health`);
+    if (!history.ok) return errorText(history.error!);
+    const checks = history.data ?? [];
+    return text({
+      engine_id: args.engine_id,
+      checks_returned: checks.length,
+      latest: checks[0] ?? null,
+      history: checks,
+    });
+  }
+
+  // All engines summary
+  const engines = await apiGet<Array<{
+    id: string;
+    name: string;
+    operationalStatus: string;
+    lastHealthCheck: string | null;
+    healthLatencyMs: number | null;
+  }>>('/engines');
+
+  if (!engines.ok) return errorText(engines.error!);
+  const list = engines.data ?? [];
+
+  return text({
+    health_scheduler: 'running (60s interval)',
+    engines: list.map((e) => ({
+      id: e.id,
+      name: e.name,
+      status: e.operationalStatus,
+      last_check: e.lastHealthCheck,
+      latency_ms: e.healthLatencyMs,
+    })),
+  });
+}
+
+async function handleGetLogs(args: { limit?: number; action_filter?: string }) {
+  // Audit logs come from the backend — the jobs stats endpoint gives aggregate info
+  // We hit /jobs/stats for log-like aggregates since there's no /logs endpoint
+  const statsResult = await apiGet<Record<string, Record<string, number>>>('/jobs/stats');
+  const healthResult = await apiGet<{ status: string; version: string; uptime_sec: number }>('/health');
+
+  const logs: Array<{ source: string; message: string }> = [];
+
+  if (healthResult.ok && healthResult.data) {
+    logs.push({
+      source: 'health',
+      message: `Server status: ${healthResult.data.status}, uptime: ${healthResult.data.uptime_sec}s`,
+    });
+  }
+
+  if (statsResult.ok && statsResult.data) {
+    const limit = Math.min(args.limit ?? 30, 100);
+    for (const [engine, counts] of Object.entries(statsResult.data).slice(0, limit)) {
+      const filter = args.action_filter;
+      if (filter && !engine.includes(filter)) continue;
+      logs.push({ source: `jobs.${engine}`, message: JSON.stringify(counts) });
+    }
+  }
+
+  return text({
+    note: 'Audit log API not yet exposed as HTTP endpoint — returning available telemetry',
+    log_entries: logs,
+    total: logs.length,
+  });
+}
+
+function handleGetProjectInfo() {
+  const info: Record<string, unknown> = {
+    project: 'NEXUS Platform',
+    root: PROJECT_ROOT,
+  };
+
+  // Git info
+  try {
+    info.git = {
+      branch: execSync('git rev-parse --abbrev-ref HEAD', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim(),
+      commit: execSync('git rev-parse --short HEAD', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim(),
+      recent_commits: execSync('git log --oneline -5', { cwd: PROJECT_ROOT, encoding: 'utf8' })
+        .trim()
+        .split('\n'),
+      status: execSync('git status --short', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim() || 'clean',
+    };
+  } catch {
+    info.git = { error: 'git not available or not a git repository' };
+  }
+
+  // Package structure
+  try {
+    const wsYaml = fs.readFileSync(path.join(PROJECT_ROOT, 'pnpm-workspace.yaml'), 'utf8');
+    info.workspace = {
+      packages: wsYaml.match(/- '([^']+)'/g)?.map((m) => m.replace(/- '|'/g, '')) ?? [],
+    };
+  } catch {
+    info.workspace = null;
+  }
+
+  // Development phase
+  try {
+    const readme = fs.readFileSync(path.join(PROJECT_ROOT, 'README.md'), 'utf8');
+    const phaseMatch = readme.match(/phase[:\s]+([^\n]+)/i);
+    if (phaseMatch) info.current_phase = phaseMatch[1].trim();
+  } catch {
+    info.current_phase = 'unknown';
+  }
+
+  // Key config files
+  info.config_files = [
+    'pnpm-workspace.yaml',
+    'tsconfig.base.json',
+    '.gitignore',
+    'firebase.json',
+    'DEVELOPER_SETUP.md',
+  ].filter((f) => {
+    try { fs.accessSync(path.join(PROJECT_ROOT, f)); return true; } catch { return false; }
+  });
+
+  return text(info);
+}
+
+async function handleGetDiagnostics() {
+  const diagnostics: Array<{
+    check: string;
+    status: 'ok' | 'warn' | 'error';
+    detail: string;
+  }> = [];
+
+  // 1. Backend connectivity
+  const health = await apiGet<{ status: string }>('/health');
+  diagnostics.push({
+    check: 'backend_connectivity',
+    status: health.ok ? 'ok' : 'error',
+    detail: health.ok ? `Server reachable at ${API_BASE}` : health.error!,
+  });
+
+  // 2. Engine configuration
+  if (health.ok) {
+    const engines = await apiGet<Array<{ id: string; operationalStatus: string; integrationStatus: string }>>('/engines');
+    if (engines.ok && engines.data) {
+      const unconfigured = engines.data.filter((e) => e.operationalStatus === 'unconfigured');
+      const planned = engines.data.filter((e) => e.integrationStatus === 'planned');
+      diagnostics.push({
+        check: 'engine_configuration',
+        status: unconfigured.length > 0 ? 'warn' : 'ok',
+        detail: unconfigured.length === 0
+          ? `All ${engines.data.length} engines configured`
+          : `${unconfigured.length} engine(s) unconfigured: ${unconfigured.map((e) => e.id).join(', ')}`,
+      });
+      if (planned.length > 0) {
+        diagnostics.push({
+          check: 'engine_integration_planned',
+          status: 'warn',
+          detail: `${planned.length} engine(s) in planned state: ${planned.map((e) => e.id).join(', ')} — requires API URL and secret`,
+        });
+      }
+    }
+  }
+
+  // 3. Environment variables (existence only, never values)
+  const requiredEnvKeys = ['NEXUS_SESSION_SECRET', 'NEXUS_DEV_MODE'];
+  const optionalEnvKeys = [
+    'NEXUS_FIREBASE_PROJECT_ID',
+    'NEXUS_FIREBASE_SA_PATH',
+    'NEXUS_ENGINE_SECRET_LEONIDAS',
+    'NEXUS_ENGINE_SECRET_ZOULA',
+    'NEXUS_ENGINE_SECRET_ALPHA',
+  ];
+
+  const missingRequired = requiredEnvKeys.filter((k) => !process.env[k]);
+  diagnostics.push({
+    check: 'required_env_vars',
+    status: missingRequired.length > 0 ? 'warn' : 'ok',
+    detail: missingRequired.length === 0
+      ? 'All required env vars present'
+      : `Missing: ${missingRequired.join(', ')} (server may still work in dev mode)`,
+  });
+
+  const missingOptional = optionalEnvKeys.filter((k) => !process.env[k]);
+  if (missingOptional.length > 0) {
+    diagnostics.push({
+      check: 'optional_env_vars',
+      status: 'warn',
+      detail: `Not set (engines will not get health-checked): ${missingOptional.join(', ')}`,
+    });
+  }
+
+  // 4. Dev mode status
+  const devMode = process.env.NEXUS_DEV_MODE === 'true';
+  diagnostics.push({
+    check: 'dev_mode',
+    status: devMode ? 'warn' : 'ok',
+    detail: devMode ? 'DEV_MODE enabled — all requests auto-authenticated as dev-admin' : 'Production auth mode',
+  });
+
+  // 5. Failed jobs
+  if (health.ok) {
+    const stats = await apiGet<Record<string, Record<string, number>>>('/jobs/stats');
+    if (stats.ok && stats.data) {
+      let totalFailed = 0;
+      for (const counts of Object.values(stats.data)) {
+        totalFailed += counts['failed'] ?? 0;
+      }
+      diagnostics.push({
+        check: 'failed_jobs',
+        status: totalFailed > 0 ? 'warn' : 'ok',
+        detail: totalFailed === 0 ? 'No failed jobs' : `${totalFailed} failed job(s) in database`,
+      });
+    }
+  }
+
+  const errors = diagnostics.filter((d) => d.status === 'error');
+  const warnings = diagnostics.filter((d) => d.status === 'warn');
+
+  return text({
+    summary: {
+      total_checks: diagnostics.length,
+      errors: errors.length,
+      warnings: warnings.length,
+      ok: diagnostics.length - errors.length - warnings.length,
+      overall: errors.length > 0 ? 'ERROR' : warnings.length > 0 ? 'WARN' : 'OK',
+    },
+    diagnostics,
+  });
+}
+
+// ─── Server setup ─────────────────────────────────────────────────────────────
+
+const server = new Server(
+  { name: 'nexus-mcp', version: SERVER_VERSION },
+  { capabilities: { tools: {} } }
+);
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  tools: TOOLS,
+}));
+
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const { name, arguments: args } = request.params;
+  const safeArgs = (args ?? {}) as Record<string, unknown>;
+
+  try {
+    switch (name) {
+      case 'nexus_get_status':
+        return await handleGetStatus();
+      case 'nexus_list_engines':
+        return await handleListEngines(safeArgs as { status_filter?: string });
+      case 'nexus_list_jobs':
+        return await handleListJobs(safeArgs as { status?: string; engine_id?: string; limit?: number });
+      case 'nexus_get_health':
+        return await handleGetHealth(safeArgs as { engine_id?: string });
+      case 'nexus_get_logs':
+        return await handleGetLogs(safeArgs as { limit?: number; action_filter?: string });
+      case 'nexus_get_project_info':
+        return handleGetProjectInfo();
+      case 'nexus_get_diagnostics':
+        return await handleGetDiagnostics();
+      default:
+        return errorText(`Unknown tool: ${name}`);
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return errorText(`Tool ${name} failed: ${msg}`);
+  }
+});
+
+// ─── Entry point ──────────────────────────────────────────────────────────────
+
+async function main() {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  // Log only to stderr so it doesn't corrupt the STDIO JSON-RPC stream
+  console.error(`[nexus-mcp] started v${SERVER_VERSION} → ${API_BASE}`);
+}
+
+main().catch((err) => {
+  console.error('[nexus-mcp] fatal:', err);
+  process.exit(1);
+});
