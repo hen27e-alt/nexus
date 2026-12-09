@@ -1,4 +1,9 @@
-const BASE = 'http://127.0.0.1:7700/api/v1';
+// In Electron: window.nexusAPI is defined (preload bridge) — use absolute URL.
+// In browser via Tailscale: window.nexusAPI is undefined — use relative path
+// so Vite's proxy forwards the request to the Windows backend.
+const BASE = typeof window !== 'undefined' && 'nexusAPI' in window
+  ? 'http://127.0.0.1:7700/api/v1'
+  : '/api/v1';
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {

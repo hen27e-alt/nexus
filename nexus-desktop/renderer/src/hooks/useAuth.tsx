@@ -23,6 +23,10 @@ interface AuthActions {
 
 const AuthContext = createContext<(AuthState & AuthActions) | null>(null);
 
+// Electron context = window.nexusAPI present (preload bridge). Browser = Tailscale web access.
+const IS_ELECTRON = typeof window !== 'undefined' && 'nexusAPI' in window;
+const API_BASE = IS_ELECTRON ? 'http://127.0.0.1:7700/api/v1' : '/api/v1';
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({ user: null, loading: true, error: null });
 
@@ -51,7 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function devLogin() {
     try {
-      const res = await fetch('http://127.0.0.1:7700/api/v1/health');
+      const res = await fetch(`${API_BASE}/health`);
       if (!res.ok) throw new Error(`Server returned ${res.status}`);
       setState({
         user: { uid: 'dev-admin', email: 'dev@nexus.local', role: 'admin', displayName: 'Dev Admin' },
@@ -60,14 +64,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     } catch (err) {
       console.error('[devLogin] failed:', err);
-      setState({ user: null, loading: false, error: 'Cannot reach NEXUS Server at 127.0.0.1:7700' });
+      setState({ user: null, loading: false, error: 'Cannot reach NEXUS Server' });
     }
   }
 
   async function exchangeToken(fbUser: User) {
     try {
       const idToken = await fbUser.getIdToken();
-      const res = await fetch('http://127.0.0.1:7700/api/v1/auth/verify', {
+      const res = await fetch(`${API_BASE}/auth/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -104,7 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function logout() {
     try {
-      await fetch('http://127.0.0.1:7700/api/v1/auth/logout', {
+      await fetch(`${API_BASE}/auth/logout`, {
         method: 'POST',
         credentials: 'include',
       });
