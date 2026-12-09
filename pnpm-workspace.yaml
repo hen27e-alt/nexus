@@ -3,5 +3,6 @@ packages:
   - 'nexus-desktop'
   - 'nexus-node'
   - 'nexus-home-inspector'
+  - 'nexus-sensing'
   - 'shared'
   - 'packages/*'

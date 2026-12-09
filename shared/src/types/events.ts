@@ -11,7 +11,14 @@ export type NexusEventType =
   | 'server.health'
   | 'node.resources'
   | 'channel.event'
-  | 'notification';
+  | 'notification'
+  | 'sensing.started'
+  | 'sensing.stopped'
+  | 'sensing.device.joined'
+  | 'sensing.device.left'
+  | 'sensing.device.returned'
+  | 'sensing.traffic.sample'
+  | 'sensing.link.quality';
 
 export interface NexusEvent<T = unknown> {
   type: NexusEventType;
@@ -83,4 +90,42 @@ export interface NotificationPayload {
   body: string;
   level: 'info' | 'warn' | 'error';
   link?: string;
+}
+
+// ─── HOME SENSING events ──────────────────────────────────────────────────────
+
+export type SensingEventType =
+  | 'sensing.started'
+  | 'sensing.stopped'
+  | 'sensing.device.joined'
+  | 'sensing.device.left'
+  | 'sensing.device.returned'
+  | 'sensing.traffic.sample'
+  | 'sensing.link.quality';
+
+export interface SensingDevicePayload {
+  ip: string;
+  mac: string | null;
+  hostname: string | null;
+  vendor: string | null;
+  discoveredVia: string;
+  source: 'arp' | 'mdns' | 'ssdp' | 'ping';
+}
+
+export interface SensingTrafficSample {
+  interfaceName: string;
+  source: 'host-interface';
+  bytesIn: number;
+  bytesOut: number;
+  rateInBps: number;
+  rateOutBps: number;
+  sampledAt: string;
+}
+
+export interface SensingLinkQuality {
+  gatewayIp: string;
+  reachable: boolean;
+  latencyMs: number | null;
+  dnsResolutionMs: number | null;
+  source: 'host-interface';
 }

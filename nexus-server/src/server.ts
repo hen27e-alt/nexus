@@ -11,6 +11,7 @@ import { engineRoutes } from './routes/v1/engines';
 import { jobRoutes } from './routes/v1/jobs';
 import { nodeRoutes } from './routes/v1/nodes';
 import { channelRoutes } from './routes/v1/channels';
+import { sensingRoutes } from './routes/v1/sensing';
 import { authPlugin } from './auth/middleware';
 import { remoteMcpGuard } from './auth/remote-mcp';
 import { startHealthScheduler, stopHealthScheduler } from './engines/health-scheduler';
@@ -60,6 +61,7 @@ export async function buildServer() {
   await app.register(jobRoutes, { prefix: '/api/v1' });
   await app.register(nodeRoutes, { prefix: '/api/v1' });
   await app.register(channelRoutes, { prefix: '/api/v1' });
+  await app.register(sensingRoutes, { prefix: '/api/v1' });
 
   // WebSocket events endpoint
   await app.register(async (wsApp) => {

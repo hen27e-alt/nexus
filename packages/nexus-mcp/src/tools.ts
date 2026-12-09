@@ -231,6 +231,55 @@ export const TOOLS: Tool[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
+  {
+    name: 'sensing_status',
+    description: 'Get the status of the HOME SENSING agent (running, devices discovered, link quality).',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'sensing_start',
+    description: 'Start the live HOME SENSING agent (network traffic + device discovery).',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: 'sensing_stop',
+    description: 'Stop the HOME SENSING agent.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: 'sensing_devices',
+    description: 'Get a list of discovered devices on the home network.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'sensing_traffic',
+    description: 'Get real-time network traffic data (bytes/rates per interface).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        interface: { type: 'string', description: 'Network interface name (optional)' },
+        limit: { type: 'number', description: 'Number of samples (default 60)' },
+      },
+      required: [],
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'sensing_events',
+    description: 'Get the recent sensing event log (device joined/left, link quality changes).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', description: 'Number of events (default 50)' },
+      },
+      required: [],
+    },
+    annotations: { readOnlyHint: true },
+  },
 ];
 
 /** Names of all approved read-only tools — the HTTP transport enforces this list server-side. */
@@ -648,6 +697,50 @@ export async function handleHomeNetworkAssignRoom(args: { ip: string; room: stri
   return text(result.data);
 }
 
+
+// ─── Sensing tools ────────────────────────────────────────────────────────────
+
+export async function handleSensingStatus(extraHeaders?: Record<string, string>) {
+  const result = await apiGet('/sensing/status', extraHeaders);
+  if (!result.ok) return errorText(result.error ?? 'Sensing engine unreachable');
+  return text(result.data);
+}
+
+export async function handleSensingStart(extraHeaders?: Record<string, string>) {
+  const result = await apiPost('/sensing/start', {}, extraHeaders);
+  if (!result.ok) return errorText(result.error ?? 'Failed to start sensing');
+  return text({ ok: true, message: 'Sensing started' });
+}
+
+export async function handleSensingStop(extraHeaders?: Record<string, string>) {
+  const result = await apiPost('/sensing/stop', {}, extraHeaders);
+  if (!result.ok) return errorText(result.error ?? 'Failed to stop sensing');
+  return text({ ok: true, message: 'Sensing stopped' });
+}
+
+export async function handleSensingDevices(extraHeaders?: Record<string, string>) {
+  const result = await apiGet('/sensing/devices', extraHeaders);
+  if (!result.ok) return errorText(result.error ?? 'Sensing engine unreachable');
+  return text(result.data);
+}
+
+export async function handleSensingTraffic(args: { interface?: string; limit?: number }, extraHeaders?: Record<string, string>) {
+  const qs = new URLSearchParams();
+  if (args.interface) qs.set('interface', args.interface);
+  if (args.limit) qs.set('limit', String(args.limit));
+  const path = `/sensing/traffic${qs.toString() ? '?' + qs.toString() : ''}`;
+  const result = await apiGet(path, extraHeaders);
+  if (!result.ok) return errorText(result.error ?? 'Sensing engine unreachable');
+  return text(result.data);
+}
+
+export async function handleSensingEvents(args: { limit?: number }, extraHeaders?: Record<string, string>) {
+  const path = `/sensing/events${args.limit ? '?limit=' + args.limit : ''}`;
+  const result = await apiGet(path, extraHeaders);
+  if (!result.ok) return errorText(result.error ?? 'Sensing engine unreachable');
+  return text(result.data);
+}
+
 // ─── Unified dispatch ─────────────────────────────────────────────────────────
 
 /**
@@ -682,6 +775,18 @@ export async function callTool(name: string, args: Record<string, unknown>, extr
       return handleHomeNetworkHealth(extraHeaders);
     case 'home_network_assign_room':
       return handleHomeNetworkAssignRoom(args as { ip: string; room: string }, extraHeaders);
+    case 'sensing_status':
+      return handleSensingStatus(extraHeaders);
+    case 'sensing_start':
+      return handleSensingStart(extraHeaders);
+    case 'sensing_stop':
+      return handleSensingStop(extraHeaders);
+    case 'sensing_devices':
+      return handleSensingDevices(extraHeaders);
+    case 'sensing_traffic':
+      return handleSensingTraffic(args as { interface?: string; limit?: number }, extraHeaders);
+    case 'sensing_events':
+      return handleSensingEvents(args as { limit?: number }, extraHeaders);
     default:
       return errorText(`Unknown tool: ${name}`);
   }
