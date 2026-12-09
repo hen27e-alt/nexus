@@ -4,7 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:7700 ws://127.0.0.1:7700 https://*.firebaseapp.com https://*.googleapis.com; font-src 'self' data:; object-src 'none'; frame-src 'none';" />
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:7700 ws://127.0.0.1:7700 http://100.99.177.34:7700 http://100.99.177.34:5173 https://*.firebaseapp.com https://*.googleapis.com; font-src 'self' data:; object-src 'none'; frame-src 'none';" />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#030712" />
+
+    <!-- iOS PWA -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="NEXUS" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+
     <title>NEXUS</title>
   </head>
   <body>
