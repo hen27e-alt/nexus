@@ -18,6 +18,7 @@ import {
   timingSafeTokenCompare,
   validateEngineId,
   RATE_LIMIT_CONFIG,
+  createIdempotentRelease,
 } from '../security.js';
 
 // ─── B1: DEV_MODE guard ───────────────────────────────────────────────────────
@@ -228,5 +229,16 @@ describe('RATE_LIMIT_CONFIG', () => {
 
   it('limits body to at most 1 MiB', () => {
     expect(RATE_LIMIT_CONFIG.maxBodyBytes).toBeLessThanOrEqual(1024 * 1024);
+  });
+});
+
+describe('createIdempotentRelease', () => {
+  it('releases a resource only once when multiple lifecycle events fire', () => {
+    let releases = 0;
+    const release = createIdempotentRelease(() => { releases += 1; });
+    release();
+    release();
+    release();
+    expect(releases).toBe(1);
   });
 });

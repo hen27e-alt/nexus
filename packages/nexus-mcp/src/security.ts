@@ -120,3 +120,13 @@ export const ENGINE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 export function validateEngineId(engineId: string): boolean {
   return ENGINE_ID_RE.test(engineId);
 }
+
+/** Create an idempotent cleanup callback for resources released by multiple response events. */
+export function createIdempotentRelease(onRelease: () => void): () => void {
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    onRelease();
+  };
+}

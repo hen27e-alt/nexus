@@ -27,6 +27,7 @@ import {
   assertNotDevModeForRemote,
   timingSafeTokenCompare,
   RATE_LIMIT_CONFIG,
+  createIdempotentRelease,
 } from './security.js';
 import { TOOLS, READ_ONLY_TOOL_NAMES, callTool, REMOTE_MCP_HEADER } from './tools.js';
 
@@ -127,8 +128,12 @@ app.use((_req: Request, res: Response, next: NextFunction) => {
     return;
   }
   activeRequests++;
-  res.on('finish', () => { activeRequests--; });
-  res.on('close', () => { activeRequests--; });
+  const releaseSlot = createIdempotentRelease(() => {
+    activeRequests = Math.max(0, activeRequests - 1);
+  });
+  // Both events may fire for one response. Release the slot exactly once.
+  res.once('finish', releaseSlot);
+  res.once('close', releaseSlot);
   next();
 });
 
