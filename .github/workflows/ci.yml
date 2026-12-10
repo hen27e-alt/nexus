@@ -27,5 +27,5 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run test suite
         env:
-          NEXUS_AUTH_TOKEN: ci-test-token-not-for-production
+          NEXUS_AUTH_TOKEN: test-token-nexus
         run: python -m pytest -q
