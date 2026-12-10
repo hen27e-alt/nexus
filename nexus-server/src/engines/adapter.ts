@@ -65,12 +65,32 @@ export abstract class BaseEngineAdapter {
   async checkHealth(): Promise<AdapterHealthResult> {
     const start = Date.now();
     try {
-      const data = await this.request<{ status: string; version?: string }>(
-        'GET', '/health', undefined, 5_000
-      );
+      // Use direct fetch (not this.request) so we can handle 503 "degraded" responses
+      // without throwing. Timeout 20s — some engines (LEONIDAS) probe external deps.
+      const response = await fetch(`${this.baseUrl}/health`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${this.secret}`,
+          'Content-Type': 'application/json',
+        },
+        signal: AbortSignal.timeout(20_000),
+      });
       const latencyMs = Date.now() - start;
-      const status = data.status === 'ok' ? 'online' : data.status === 'degraded' ? 'degraded' : 'offline';
-      return { status, latencyMs, version: data.version ?? null, error: null };
+
+      // 200 or 503 both carry a JSON body with { status }
+      if (response.status === 200 || response.status === 503) {
+        const data = await response.json() as { status?: string; version?: string };
+        const s = data.status ?? '';
+        const status = s === 'ok' ? 'online' : s === 'degraded' ? 'degraded' : 'offline';
+        return { status, latencyMs, version: data.version ?? null, error: null };
+      }
+
+      // 401 / 403 → misconfigured token, report as degraded (not offline) with reason
+      if (response.status === 401 || response.status === 403) {
+        return { status: 'degraded', latencyMs, version: null, error: `HTTP ${response.status} — check engine token` };
+      }
+
+      return { status: 'offline', latencyMs, version: null, error: `HTTP ${response.status}` };
     } catch (err) {
       return {
         status: 'offline',
