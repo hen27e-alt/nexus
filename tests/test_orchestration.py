@@ -32,3 +32,28 @@ def test_elevenlabs_is_not_automatically_invoked():
     assert eleven is not None
     assert eleven.status == "disabled_until_explicit_free_quota_configured"
     assert eleven.cost_policy == "zero_spend_hard_limit"
+
+
+def test_local_studio_can_create_plan_without_exposing_bearer_token(app):
+    from fastapi.testclient import TestClient
+
+    with TestClient(app, base_url="http://127.0.0.1:7700") as local_client:
+        response = local_client.post(
+            "/orchestrator/local/plans",
+            headers={"Origin": "http://127.0.0.1:7700"},
+            json={"idea": "Create a Hebrew audio drama with music and voice acting"},
+        )
+    assert response.status_code == 200
+    assert response.json()["execution_policy"]["external_spend_limit"] == 0
+
+
+def test_local_studio_endpoint_rejects_remote_clients(app):
+    from fastapi.testclient import TestClient
+
+    with TestClient(app, base_url="http://192.0.2.10:7700") as remote_client:
+        response = remote_client.post(
+            "/orchestrator/local/plans",
+            headers={"Origin": "http://127.0.0.1:7700"},
+            json={"idea": "Create a Hebrew audio drama"},
+        )
+    assert response.status_code == 403
