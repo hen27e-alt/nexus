@@ -49,9 +49,13 @@ function getMemStats(): { memUsedMb: number; memTotalMb: number } {
 }
 
 async function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  if (NODE_TOKEN) headers.set('Authorization', `Bearer ${NODE_TOKEN}`);
+
   const res = await fetch(`${SERVER_URL}/api/v1${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...init,
+    headers,
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
@@ -67,7 +71,7 @@ async function register(): Promise<void> {
   }
   await apiFetch('/nodes/register', {
     method: 'POST',
-    body: JSON.stringify({ name: NODE_NAME, hostname: os.hostname(), version: '0.1.0', token: NODE_TOKEN }),
+    body: JSON.stringify({ name: NODE_NAME, hostname: os.hostname(), version: '0.1.0' }),
   });
   log(`Registered with NEXUS SERVER as "${NODE_NAME}"`);
 }
@@ -78,7 +82,6 @@ async function sendHeartbeat(): Promise<void> {
   await apiFetch('/nodes/heartbeat', {
     method: 'POST',
     body: JSON.stringify({
-      token: NODE_TOKEN,
       cpuPercent: getCpuPercent(),
       memUsedMb,
       memTotalMb,
@@ -95,21 +98,21 @@ interface PendingJob {
 
 async function pollForWork(): Promise<PendingJob | null> {
   if (!NODE_TOKEN) return null;
-  const res = await apiFetch(`/nodes/work?token=${encodeURIComponent(NODE_TOKEN)}&engineId=${ENGINE_ID}`) as { data: PendingJob | null };
+  const res = await apiFetch(`/nodes/work?engineId=${ENGINE_ID}`) as { data: PendingJob | null };
   return res.data;
 }
 
 async function completeJob(jobId: string, resultRef?: string): Promise<void> {
   await apiFetch(`/nodes/work/${jobId}/complete`, {
     method: 'POST',
-    body: JSON.stringify({ token: NODE_TOKEN, resultRef }),
+    body: JSON.stringify({ resultRef }),
   });
 }
 
 async function failJob(jobId: string, errorCode: string, errorMessage: string): Promise<void> {
   await apiFetch(`/nodes/work/${jobId}/fail`, {
     method: 'POST',
-    body: JSON.stringify({ token: NODE_TOKEN, errorCode, errorMessage }),
+    body: JSON.stringify({ errorCode, errorMessage }),
   });
 }
 
@@ -174,14 +177,15 @@ async function processJob(job: PendingJob): Promise<void> {
           break;
         }
         // Restrict to an allowlist when NEXUS_NODE_EXEC_ALLOWLIST is set
-        const allowlist = process.env.NEXUS_NODE_EXEC_ALLOWLIST;
-        if (allowlist) {
-          const allowed = allowlist.split(',').map((s) => s.trim());
-          const cmdBase = cmd.split(' ')[0];
-          if (!allowed.some((a) => cmdBase === a || cmd.startsWith(a + ' '))) {
-            await failJob(job.id, 'NOT_ALLOWED', `command not in NEXUS_NODE_EXEC_ALLOWLIST`);
-            break;
-          }
+        const allowlist = (process.env.NEXUS_NODE_EXEC_ALLOWLIST ?? '')
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean);
+        // Exact-command allowlisting only. Prefix matching would let an approved
+        // executable (for example PowerShell) run arbitrary arguments.
+        if (allowlist.length === 0 || !allowlist.includes(cmd)) {
+          await failJob(job.id, 'NOT_ALLOWED', 'Command must exactly match an entry in NEXUS_NODE_EXEC_ALLOWLIST');
+          break;
         }
         const output = execSync(cmd, { timeout: 30_000, encoding: 'utf8' });
         await completeJob(job.id, JSON.stringify({ output, exitCode: 0 }));
