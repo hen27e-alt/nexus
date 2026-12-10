@@ -5,7 +5,10 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Root = Split-Path -Parent $ScriptDir
 $Leonidas = Join-Path $Root "leonidas"
-$MisplacedLeonidas = Join-Path $ScriptDir "leonidas"
+$MisplacedPaths = @(
+  (Join-Path $ScriptDir "leonidas"),
+  (Join-Path (Split-Path -Parent $Root) "leonidas")
+)
 $Venv = Join-Path $Root ".venv"
 $Python = Join-Path $Venv "Scripts\python.exe"
 
@@ -14,10 +17,15 @@ Write-Host "Repository root: $Root" -ForegroundColor DarkGray
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "Git is required. Install Git for Windows first." }
 if (-not (Get-Command py -ErrorAction SilentlyContinue)) { throw "Python 3.11+ launcher (py) is required." }
 
-# Recover the LEONIDAS checkout created by the previous faulty launcher.
-if (-not (Test-Path $Leonidas) -and (Test-Path $MisplacedLeonidas)) {
-  Write-Host "Moving existing LEONIDAS checkout to repository root..."
-  Move-Item -Path $MisplacedLeonidas -Destination $Leonidas
+# Recover a checkout created by either previous faulty launcher.
+if (-not (Test-Path $Leonidas)) {
+  foreach ($Candidate in $MisplacedPaths) {
+    if ((Test-Path $Candidate) -and (Test-Path (Join-Path $Candidate ".git"))) {
+      Write-Host "Moving existing LEONIDAS checkout from $Candidate to $Leonidas..."
+      Move-Item -Path $Candidate -Destination $Leonidas
+      break
+    }
+  }
 }
 
 if (-not (Test-Path $Leonidas)) {
@@ -45,13 +53,11 @@ if (-not (Test-Path $Venv)) {
 }
 if (-not (Test-Path $Python)) { throw "Could not create Python virtual environment at $Venv." }
 
-# Install both independent projects into one local runtime environment.
 & $Python -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
-& $Python -m pip install -e $Root -e $Leonidas
+& $Python -m pip install -e $Root -e ($Leonidas + "[api]")
 if ($LASTEXITCODE -ne 0) { throw "NEXUS/LEONIDAS dependency installation failed. See the pip output above." }
 
-# Keep one shared secret for NEXUS -> LEONIDAS server-side authentication.
 $Token = $null
 $EnvFile = Join-Path $Root ".env"
 if (Test-Path $EnvFile) {
@@ -69,7 +75,6 @@ $env:NEXUS_AUTH_TOKEN = $Token
 @("NEXUS_AUTH_TOKEN=$Token","NEXUS_HOST=127.0.0.1","NEXUS_PORT=7700","LEONIDAS_BASE_URL=http://127.0.0.1:8700") | Set-Content -Encoding UTF8 $EnvFile
 @("NEXUS_AUTH_TOKEN=$Token") | Set-Content -Encoding UTF8 (Join-Path $Leonidas ".env")
 
-# Avoid duplicate launchers and stale port owners.
 foreach ($Port in @(7700,8700)) {
   $Owners = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
   foreach ($Owner in $Owners) {
