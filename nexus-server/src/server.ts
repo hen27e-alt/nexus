@@ -17,6 +17,19 @@ import { startHealthScheduler, stopHealthScheduler } from './engines/health-sche
 import { eventBus } from './events/bus';
 
 export async function buildServer() {
+  const sessionSecret = process.env.NEXUS_SESSION_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    if (process.env.NEXUS_DEV_MODE === 'true') {
+      throw new Error('NEXUS_DEV_MODE must be disabled in production.');
+    }
+    if (!sessionSecret || sessionSecret.length < 32) {
+      throw new Error('NEXUS_SESSION_SECRET must be configured with at least 32 characters in production.');
+    }
+    if (!['127.0.0.1', '::1', 'localhost'].includes(config.host)) {
+      throw new Error('NEXUS SERVER is configured for localhost-only access. Do not bind to a public network interface.');
+    }
+  }
+
   const app = Fastify({
     logger: {
       level: config.logLevel,
@@ -33,7 +46,7 @@ export async function buildServer() {
   });
 
   await app.register(fastifyCookie, {
-    secret: process.env.NEXUS_SESSION_SECRET ?? 'nexus-dev-secret-change-in-production',
+    secret: sessionSecret ?? 'nexus-dev-secret-change-in-production',
   });
 
   await app.register(fastifyWebsocket);
