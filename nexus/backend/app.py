@@ -21,9 +21,8 @@ logger = logging.getLogger(__name__)
 
 _PROBE_INTERVAL_SECS = 60
 
-# Studio HTML is co-located in the LEONIDAS repo
-_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-_DEFAULT_STUDIO_PATH = _REPO_ROOT.parent / "leonidas" / "src" / "leonidas" / "static" / "studio.html"
+# NEXUS owns its control-center UI; an explicit override remains available.
+_DEFAULT_STUDIO_PATH = pathlib.Path(__file__).resolve().parent / "static" / "studio.html"
 _STUDIO_PATH = pathlib.Path(
     os.environ.get("NEXUS_STUDIO_PATH", str(_DEFAULT_STUDIO_PATH))
 ).expanduser().resolve()
