@@ -9,9 +9,9 @@ import threading
 import time
 from collections import defaultdict, deque
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from nexus.backend.clients.leonidas import (
     LeonidasAuthError,
@@ -94,7 +94,7 @@ async def list_jobs(
 
 
 @router.get("/jobs/{item_id}", dependencies=[Depends(_verify_token)])
-async def get_job(item_id: str = Field(min_length=1, max_length=128)):
+async def get_job(item_id: str = Path(min_length=1, max_length=128)):
     async with get_leonidas_client() as client:
         try:
             return await client.get_job(item_id)
