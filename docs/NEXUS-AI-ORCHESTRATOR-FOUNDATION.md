@@ -56,3 +56,17 @@ The endpoint returns a draft plan only. It does not execute jobs.
 - LLM-backed intent analysis behind a provider-neutral interface, with local
   model support and deterministic fallback.
 - Shared project assets and audit trail without merging platform databases.
+
+
+## Local Live Studio
+
+The NEXUS backend serves its own Hebrew RTL control center at `/studio`.
+It polls `/health`, `/orchestrator/platforms`, and
+`/orchestrator/capabilities` every 10 seconds and displays the live
+configuration/health state. The idea composer calls the loopback-only
+`POST /orchestrator/local/plans` endpoint, so the browser does not need
+the NEXUS bearer token embedded in HTML.
+
+The Studio endpoint is restricted to loopback clients and the local Studio
+origin. The AI Director panel currently produces draft plans only; it does not
+dispatch production work or claim that unconfigured engines are connected.
