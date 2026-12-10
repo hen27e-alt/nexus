@@ -66,3 +66,11 @@ The development fallback cookie secret remains available only outside production
 ## Scope boundary
 
 This branch does not merge to `main`, deploy services, modify Firebase, change database schemas, or touch LEONIDAS/ALPHA/ZOULA repositories.
+
+## CI findings during this review
+
+The first CI attempt exposed a pre-existing lockfile mismatch: `nexus-home-inspector/package.json` declared `dotenv`, but the workspace importer in `pnpm-lock.yaml` did not. The lockfile importer has now been synchronized.
+
+The next CI attempt passed dependency installation but exposed that the Desktop typecheck expects the `@nexus/shared` package declarations to have been built first. The workflow now generates the Prisma client and builds `@nexus/shared` before running workspace typechecks.
+
+**The updated workflow has not yet produced a successful run.** The earlier run stopped at Desktop typechecking before build and test steps could execute. Do not merge this branch until a fresh run on the latest commit completes successfully and any remaining failures are fixed.
