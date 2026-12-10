@@ -1,0 +1,38 @@
+appId: dev.nexusplatform.desktop
+productName: NEXUS
+copyright: Copyright © 2026 NEXUS Platform
+
+directories:
+  output: out
+  buildResources: build
+
+files:
+  - dist/**/*
+  - node_modules/**/*
+  - package.json
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  # certificateSubjectName: "NEXUS Platform"   # uncomment with EV certificate
+  # signingHashAlgorithms: [sha256]
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  installerIcon: build/installer.ico
+  uninstallerIcon: build/uninstaller.ico
+  installerHeaderIcon: build/icon.ico
+  include: build/installer.nsh
+
+publish:
+  provider: github
+  owner: hen27e-alt
+  repo: nexus
+
+afterInstall: build/after-install.js
+afterUninstall: build/after-uninstall.js

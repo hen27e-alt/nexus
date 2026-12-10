@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "nexus": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["packages/nexus-mcp/dist/index.js"],
+      "env": {
+        "NEXUS_API_URL": "http://127.0.0.1:7700/api/v1",
+        "NEXUS_PROJECT_ROOT": "."
+      }
+    }
+  }
+}

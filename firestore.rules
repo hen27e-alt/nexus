@@ -1,0 +1,72 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: check if the requesting user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper: check if the requesting user has the 'admin' role
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Helper: check if the requesting user has the 'operator' or 'admin' role
+    function isOperator() {
+      return isAuthenticated() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'operator')
+      );
+    }
+
+    // Users collection — users can read their own profile; admins can read/write all
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow create: if isAdmin();
+      allow update: if isAdmin() || (request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+      allow delete: if isAdmin();
+    }
+
+    // Engine registry — all authenticated users can read; only admins can write
+    match /engines/{engineId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Health check records — read by all authenticated users; written by server (admin SDK)
+    match /healthChecks/{checkId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // server-side only via Admin SDK
+    }
+
+    // Jobs — authenticated users can read; admins and operators can create; server updates status
+    match /jobs/{jobId} {
+      allow read: if isAuthenticated();
+      allow create: if isOperator();
+      allow update: if false; // status updates via Admin SDK only
+      allow delete: if isAdmin();
+    }
+
+    // Audit log — read by admins; written by server only
+    match /auditLog/{logId} {
+      allow read: if isAdmin();
+      allow write: if false; // server-side only via Admin SDK
+    }
+
+    // Platform configuration — read by authenticated users; written by admins
+    match /config/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Deny all other access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

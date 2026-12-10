@@ -1,0 +1,133 @@
+[
+  {
+    "id": "leonidas",
+    "name": "LEONIDAS",
+    "description": "Nostalgic media intelligence and content production engine. Discovers, analyzes, and renders short-form video content from music, movies, and television of the 1970s–2000s.",
+    "version": "0.1.0-planned",
+    "apiBaseUrl": "",
+    "healthCheckPath": "/health",
+    "integrationStatus": "inactive",
+    "capabilities": [
+      {
+        "id": "content.discovery",
+        "name": "Content Discovery",
+        "description": "Search and import source media files",
+        "supported": true
+      },
+      {
+        "id": "metadata.fingerprint",
+        "name": "Audio Fingerprinting",
+        "description": "pyacoustid + MusicBrainz metadata identification",
+        "supported": true
+      },
+      {
+        "id": "analysis.audio",
+        "name": "Audio Analysis",
+        "description": "librosa beat/segment/chorus detection",
+        "supported": true
+      },
+      {
+        "id": "analysis.scenes",
+        "name": "Scene Detection",
+        "description": "PySceneDetect shot boundary analysis",
+        "supported": true
+      },
+      {
+        "id": "selection.excerpt",
+        "name": "Intelligent Excerpt Selection",
+        "description": "Score segments and select best excerpt",
+        "supported": true
+      },
+      {
+        "id": "rendering.video",
+        "name": "Video Rendering",
+        "description": "MoviePy + FFmpeg branded video assembly",
+        "supported": true
+      },
+      {
+        "id": "dedup.check",
+        "name": "Duplicate Prevention",
+        "description": "ChromaDB + acoustic fingerprint cross-channel dedup",
+        "supported": true
+      },
+      {
+        "id": "publishing.manual",
+        "name": "Manual Publishing",
+        "description": "Export rendered video for manual upload",
+        "supported": true
+      },
+      {
+        "id": "publishing.tiktok",
+        "name": "TikTok Auto-Publish",
+        "description": "TikTok Content API v2 — requires App Review",
+        "supported": false
+      },
+      {
+        "id": "publishing.instagram",
+        "name": "Instagram Auto-Publish",
+        "description": "Meta Graph API — requires App Review",
+        "supported": false
+      },
+      {
+        "id": "batch.production",
+        "name": "Batch Production",
+        "description": "RQ + Redis batch job runner",
+        "supported": true
+      }
+    ],
+    "requiredPermissions": ["jobs:submit", "jobs:read", "engines:health"],
+    "operationalStatus": "unconfigured",
+    "lastHealthCheck": null,
+    "lastHealthCheckSuccess": null,
+    "healthCheckLatencyMs": null,
+    "metadata": {
+      "language": "Python 3.11+",
+      "framework": "FastAPI (adapter)",
+      "pipeline": "MoviePy + librosa + RQ + Redis",
+      "channels": "Hebrew TikTok, English TikTok, English Instagram",
+      "phase": "Phase 0 — Architecture complete, implementation pending"
+    },
+    "createdAt": "2026-12-05T00:00:00.000Z",
+    "updatedAt": "2026-12-05T00:00:00.000Z"
+  },
+  {
+    "id": "zoula",
+    "name": "ZOULA",
+    "description": "Future independent engine — not yet defined. Reserved slot in the NEXUS engine registry.",
+    "version": "0.0.0",
+    "apiBaseUrl": "",
+    "healthCheckPath": "/health",
+    "integrationStatus": "planned",
+    "capabilities": [],
+    "requiredPermissions": [],
+    "operationalStatus": "unconfigured",
+    "lastHealthCheck": null,
+    "lastHealthCheckSuccess": null,
+    "healthCheckLatencyMs": null,
+    "metadata": {
+      "phase": "Not started — awaiting specification"
+    },
+    "createdAt": "2026-12-05T00:00:00.000Z",
+    "updatedAt": "2026-12-05T00:00:00.000Z"
+  },
+  {
+    "id": "alpha",
+    "name": "ALPHA",
+    "description": "Future independent engine — not yet defined. Reserved slot in the NEXUS engine registry.",
+    "version": "0.0.0",
+    "apiBaseUrl": "",
+    "healthCheckPath": "/health",
+    "integrationStatus": "planned",
+    "capabilities": [],
+    "requiredPermissions": [],
+    "operationalStatus": "unconfigured",
+    "lastHealthCheck": null,
+    "lastHealthCheckSuccess": null,
+    "healthCheckLatencyMs": null,
+    "metadata": {
+      "phase": "Not started — awaiting specification"
+    },
+    "createdAt": "2026-12-05T00:00:00.000Z",
+    "updatedAt": "2026-12-05T00:00:00.000Z"
+  }
+]
