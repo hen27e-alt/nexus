@@ -22,7 +22,8 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  createDesktopShortcut: false
+  createDesktopShortcut: true
+  shortcutName: NEXUS
   createStartMenuShortcut: true
   installerIcon: build/installer.ico
   uninstallerIcon: build/uninstaller.ico

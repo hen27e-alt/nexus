@@ -57,12 +57,16 @@ export class TrayManager {
     };
     const filename = iconMap[state] ?? iconMap['starting'];
     const iconPath = path.join(this.buildDir, 'tray', filename);
-    try {
-      return nativeImage.createFromPath(iconPath);
-    } catch {
-      // Fallback: 16x16 empty image if icon file not found (Phase 1 placeholder)
-      return nativeImage.createEmpty();
-    }
+    // Per-state artwork is optional. Always fall back to the branded app icon
+    // so Windows never receives an invisible system-tray image.
+    const stateIcon = nativeImage.createFromPath(iconPath);
+    if (!stateIcon.isEmpty()) return stateIcon;
+
+    const appIcon = nativeImage.createFromPath(path.join(this.buildDir, 'icon.ico'));
+    if (!appIcon.isEmpty()) return appIcon.resize({ width: 32, height: 32 });
+
+    // Last resort only; packaging should always include build/icon.ico.
+    return nativeImage.createEmpty();
   }
 
   private refresh(): void {

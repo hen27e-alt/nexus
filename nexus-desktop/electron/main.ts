@@ -5,6 +5,9 @@ import { ServerClient } from './server-client';
 
 const isDev = !app.isPackaged || process.env.NODE_ENV === 'development';
 
+// Stable Windows identity is required for correct taskbar grouping and icon display.
+app.setAppUserModelId('dev.nexusplatform.desktop');
+
 let mainWindow: BrowserWindow | null = null;
 let trayManager: TrayManager | null = null;
 let serverClient: ServerClient | null = null;
@@ -42,7 +45,7 @@ function createWindow(): BrowserWindow {
 
   if (isDev) {
     win.loadURL('http://localhost:5173');
-    win.webContents.openDevTools();
+    if (process.env.NEXUS_DEVTOOLS === '1') win.webContents.openDevTools();
   } else {
     win.loadFile(path.join(__dirname, '..', 'renderer', 'dist', 'index.html'));
   }
