@@ -19,14 +19,19 @@ const ENGINES = [
   {
     id: 'zoula',
     name: 'ZOULA',
-    description: 'Secondary engine — data processing and analytics',
-    version: '0.0.0',
-    apiBaseUrl: '',
+    description: 'Independent creative and drama-production engine for stories, scenes, characters and dialogue, with ComfyUI-backed image/video workflows.',
+    version: '0.1.0',
+    apiBaseUrl: 'http://127.0.0.1:4100',
     healthCheckPath: '/health',
     integrationStatus: 'planned',
     operationalStatus: 'unconfigured',
     capabilities: JSON.stringify([
-      { id: 'data_processing', displayName: 'Data Processing', supported: false },
+      { id: 'creative.story', displayName: 'Story Development', supported: false, description: 'Generate complete stories in Hebrew or English.' },
+      { id: 'creative.scene', displayName: 'Dramatic Scene Writing', supported: false, description: 'Write playable dramatic scenes.' },
+      { id: 'creative.character', displayName: 'Character Development', supported: false, description: 'Develop layered characters and character arcs.' },
+      { id: 'creative.dialogue', displayName: 'Dialogue Writing', supported: false, description: 'Write natural dialogue.' },
+      { id: 'image.generate', displayName: 'Image Generation', supported: false, description: 'ComfyUI-backed image workflows; model-dependent.' },
+      { id: 'video.generate', displayName: 'Video Generation', supported: false, description: 'ComfyUI-backed video workflows; model-dependent.' },
     ]),
   },
   {
@@ -81,7 +86,16 @@ async function seed() {
   for (const engine of ENGINES) {
     await prisma.engine.upsert({
       where: { id: engine.id },
-      update: {},
+      update: engine.id === 'zoula' ? {
+        name: engine.name,
+        description: engine.description,
+        version: engine.version,
+        apiBaseUrl: engine.apiBaseUrl,
+        healthCheckPath: engine.healthCheckPath,
+        integrationStatus: engine.integrationStatus,
+        operationalStatus: engine.operationalStatus,
+        capabilities: engine.capabilities,
+      } : {},
       create: engine,
     });
     console.log(`[seed] upserted engine: ${engine.id}`);

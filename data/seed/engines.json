@@ -75,7 +75,11 @@
         "supported": true
       }
     ],
-    "requiredPermissions": ["jobs:submit", "jobs:read", "engines:health"],
+    "requiredPermissions": [
+      "jobs:submit",
+      "jobs:read",
+      "engines:health"
+    ],
     "operationalStatus": "unconfigured",
     "lastHealthCheck": null,
     "lastHealthCheckSuccess": null,
@@ -93,19 +97,64 @@
   {
     "id": "zoula",
     "name": "ZOULA",
-    "description": "Future independent engine — not yet defined. Reserved slot in the NEXUS engine registry.",
-    "version": "0.0.0",
-    "apiBaseUrl": "",
+    "description": "Independent creative and drama-production engine for stories, scenes, characters and dialogue, with ComfyUI-backed image/video workflows.",
+    "version": "0.1.0",
+    "apiBaseUrl": "http://127.0.0.1:4100",
     "healthCheckPath": "/health",
     "integrationStatus": "planned",
-    "capabilities": [],
-    "requiredPermissions": [],
+    "capabilities": [
+      {
+        "id": "creative.story",
+        "name": "Story Development",
+        "description": "Generate complete stories in Hebrew or English.",
+        "supported": false
+      },
+      {
+        "id": "creative.scene",
+        "name": "Dramatic Scene Writing",
+        "description": "Write playable dramatic scenes.",
+        "supported": false
+      },
+      {
+        "id": "creative.character",
+        "name": "Character Development",
+        "description": "Develop layered characters and character arcs.",
+        "supported": false
+      },
+      {
+        "id": "creative.dialogue",
+        "name": "Dialogue Writing",
+        "description": "Write natural dialogue.",
+        "supported": false
+      },
+      {
+        "id": "image.generate",
+        "name": "Image Generation",
+        "description": "ComfyUI-backed image workflows; availability depends on local models.",
+        "supported": false
+      },
+      {
+        "id": "video.generate",
+        "name": "Video Generation",
+        "description": "ComfyUI-backed video workflows; availability depends on local models.",
+        "supported": false
+      }
+    ],
+    "requiredPermissions": [
+      "jobs:submit",
+      "jobs:read",
+      "engines:health"
+    ],
     "operationalStatus": "unconfigured",
     "lastHealthCheck": null,
     "lastHealthCheckSuccess": null,
     "healthCheckLatencyMs": null,
     "metadata": {
-      "phase": "Not started — awaiting specification"
+      "runtime": "Python FastAPI + TypeScript API/worker",
+      "storage": "Independent SQLite + Redis/BullMQ",
+      "provider": "OpenAI or Gemini for text; local ComfyUI for image/video",
+      "integration": "NEXUS Engine Adapter API 1.0",
+      "activation": "Requires NEXUS_ENGINE_SECRET_ZOULA and a successful live health/capability/job check."
     },
     "createdAt": "2026-12-05T00:00:00.000Z",
     "updatedAt": "2026-12-05T00:00:00.000Z"
