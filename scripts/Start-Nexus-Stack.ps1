@@ -58,22 +58,25 @@ if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
 & $Python -m pip install -e $Root -e ($Leonidas + "[api]")
 if ($LASTEXITCODE -ne 0) { throw "NEXUS/LEONIDAS dependency installation failed. See the pip output above." }
 
-$Token = $null
-$EnvFile = Join-Path $Root ".env"
-if (Test-Path $EnvFile) {
-  $Line = Get-Content $EnvFile | Where-Object { $_ -match '^NEXUS_AUTH_TOKEN=' } | Select-Object -Last 1
-  if ($Line) { $Token = $Line.Substring("NEXUS_AUTH_TOKEN=".Length).Trim() }
-}
-if ([string]::IsNullOrWhiteSpace($Token)) {
-  $Bytes = New-Object byte[] 32
-  $Rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-  $Rng.GetBytes($Bytes)
-  $Token = [Convert]::ToBase64String($Bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
-  $Rng.Dispose()
-}
+# Always rotate the shared service credential at startup. This also invalidates
+# any token that may have appeared in terminal output or chat history.
+$Bytes = New-Object byte[] 48
+$Rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $Rng.GetBytes($Bytes) } finally { $Rng.Dispose() }
+$Token = [Convert]::ToBase64String($Bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $env:NEXUS_AUTH_TOKEN = $Token
+
+$EnvFile = Join-Path $Root ".env"
+$LeonidasEnvFile = Join-Path $Leonidas ".env"
 @("NEXUS_AUTH_TOKEN=$Token","NEXUS_HOST=127.0.0.1","NEXUS_PORT=7700","LEONIDAS_BASE_URL=http://127.0.0.1:8700") | Set-Content -Encoding UTF8 $EnvFile
-@("NEXUS_AUTH_TOKEN=$Token") | Set-Content -Encoding UTF8 (Join-Path $Leonidas ".env")
+@("NEXUS_AUTH_TOKEN=$Token") | Set-Content -Encoding UTF8 $LeonidasEnvFile
+
+# Restrict both credential files to the current Windows account.
+$Identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+foreach ($CredentialFile in @($EnvFile, $LeonidasEnvFile)) {
+  & icacls.exe $CredentialFile /inheritance:r /grant:r "$($Identity):(R,W)" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Could not restrict permissions on $CredentialFile" }
+}
 
 foreach ($Port in @(7700,8700)) {
   $Owners = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
@@ -115,8 +118,7 @@ try {
 Start-Process "http://127.0.0.1:7700/studio"
 Write-Host ""
 Write-Host "Studio:   http://127.0.0.1:7700/studio" -ForegroundColor Green
-Write-Host "Studio API token (paste once in Settings): $Token" -ForegroundColor Yellow
-try { Set-Clipboard -Value $Token; Write-Host "Token copied to clipboard." -ForegroundColor Yellow } catch {}
+try { Set-Clipboard -Value $Token; Write-Host "A newly rotated Studio API token was copied to clipboard." -ForegroundColor Yellow } catch { Write-Host "Token generated and saved in protected local environment files." -ForegroundColor Yellow }
 Write-Host "NEXUS:    http://127.0.0.1:7700/health"
 Write-Host "LEONIDAS: http://127.0.0.1:8700/health"
 Write-Host "Logs:     $Root"
