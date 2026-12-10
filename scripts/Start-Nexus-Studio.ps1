@@ -23,7 +23,7 @@ Update-Main $LeonidasDir "https://github.com/hen27e-alt/leonidas.git"
 Write-Host "Creating shared local auth token..." -ForegroundColor Cyan
 $TokenFile = Join-Path $NexusDir ".nexus-local-token"
 if (Test-Path $TokenFile) { $Token = (Get-Content $TokenFile -Raw).Trim() } else {
-  $Bytes = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Fill($Bytes)
+  $Bytes = New-Object byte[] 48; $Rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $Rng.GetBytes($Bytes); $Rng.Dispose()
   $Token = [Convert]::ToBase64String($Bytes).TrimEnd("=").Replace("+","-").Replace("/","_")
   Set-Content -Path $TokenFile -Value $Token -NoNewline
 }
@@ -34,7 +34,7 @@ $env:NEXUS_STUDIO_PATH = Join-Path $LeonidasDir "src\leonidas\static\studio.html
 @("NEXUS_AUTH_TOKEN=$Token") | Set-Content -Encoding UTF8 (Join-Path $LeonidasDir ".env")
 Write-Host "Installing Python packages..." -ForegroundColor Cyan
 & $Python -m pip install --upgrade pip; if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
-& $Python -m pip install -e (Join-Path $LeonidasDir ".[api]"); if ($LASTEXITCODE -ne 0) { throw "LEONIDAS install failed" }
+& $Python -m pip install -e ($LeonidasDir + "[api]"); if ($LASTEXITCODE -ne 0) { throw "LEONIDAS install failed" }
 & $Python -m pip install -e $NexusDir; if ($LASTEXITCODE -ne 0) { throw "NEXUS install failed" }
 Write-Host "Starting LEONIDAS on port 8700..." -ForegroundColor Cyan
 if (-not (Get-NetTCPConnection -LocalPort 8700 -State Listen -ErrorAction SilentlyContinue)) { Start-Process $Python -ArgumentList @("-m","leonidas.cli","serve","--host","127.0.0.1","--port","8700") -WorkingDirectory $LeonidasDir -WindowStyle Minimized }
