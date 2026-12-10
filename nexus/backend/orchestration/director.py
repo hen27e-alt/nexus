@@ -12,7 +12,7 @@ from nexus.backend.orchestration.platforms import get_platform_registry
 
 
 KEYWORDS: dict[str, tuple[str, ...]] = {
-    "audio": ("audio", "voice", "podcast", "דרמה", "קריינות", "פודקאסט", "ספר שמע", "רדיו", "קול"),
+    "audio": ("audio", "voice", "voiceover", "narration", "music", "podcast", "דרמה", "קריינות", "פודקאסט", "ספר שמע", "רדיו", "קול", "מוזיקה"),
     "video": ("video", "trailer", "film", "וידאו", "סרטון", "טריילר", "קליפ", "סצנה"),
     "visual": ("image", "visual", "design", "תמונה", "עיצוב", "דמות", "כרזה"),
     "research": ("research", "sources", "מחקר", "מקורות", "תחקיר", "מסמך"),
