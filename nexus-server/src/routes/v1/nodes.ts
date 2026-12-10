@@ -1,10 +1,19 @@
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { prisma } from '../../db/client';
 import { requireAuth, requireRole } from '../../auth/middleware';
 import { eventBus } from '../../events/bus';
 import { writeAuditLog } from '../../audit/logger';
 
 const NODE_OFFLINE_THRESHOLD_MS = 90_000; // 90s without heartbeat = offline
+
+// Node credentials are accepted only in the Authorization header so they never
+// appear in query strings, browser history, proxy logs, or request URLs.
+function getNodeToken(req: FastifyRequest): string {
+  const header = req.headers.authorization;
+  return typeof header === 'string' && header.startsWith('Bearer ')
+    ? header.slice('Bearer '.length)
+    : '';
+}
 
 function parseNode(row: {
   id: string; name: string; hostname: string; version: string; status: string;
@@ -30,11 +39,15 @@ export const nodeRoutes: FastifyPluginAsync = async (app) => {
 
   // POST /nodes/register — node self-registers
   app.post('/nodes/register', async (req, reply) => {
-    const { name, hostname, version = '0.1.0', token } = (req.body ?? {}) as {
-      name: string; hostname: string; version?: string; token: string;
+    const { name, hostname, version = '0.1.0' } = (req.body ?? {}) as {
+      name: string; hostname: string; version?: string;
     };
+    const token = getNodeToken(req);
     if (!name || !hostname || !token) {
-      return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'name, hostname and token are required' } });
+      return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'name and hostname are required' } });
+    }
+    if (!token) {
+      return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Node Bearer token is required' } });
     }
     if (token.length < 32) {
       return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'token must be at least 32 characters' } });
@@ -84,10 +97,11 @@ export const nodeRoutes: FastifyPluginAsync = async (app) => {
 
   // POST /nodes/heartbeat — node sends periodic status
   app.post('/nodes/heartbeat', async (req, reply) => {
-    const { token, cpuPercent, memUsedMb, memTotalMb, activeJobs = 0 } = (req.body ?? {}) as {
-      token: string; cpuPercent?: number; memUsedMb?: number; memTotalMb?: number; activeJobs?: number;
+    const { cpuPercent, memUsedMb, memTotalMb, activeJobs = 0 } = (req.body ?? {}) as {
+      cpuPercent?: number; memUsedMb?: number; memTotalMb?: number; activeJobs?: number;
     };
-    if (!token) return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'token required' } });
+    const token = getNodeToken(req);
+    if (!token) return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Node Bearer token is required' } });
 
     const node = await prisma.workerNode.update({
       where: { token },
@@ -115,8 +129,12 @@ export const nodeRoutes: FastifyPluginAsync = async (app) => {
 
   // GET /nodes/work — node polls for a pending job
   app.get('/nodes/work', async (req, reply) => {
-    const { token, engineId = 'nexus-node' } = req.query as { token: string; engineId?: string };
-    if (!token) return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'token required' } });
+    const { engineId = 'nexus-node' } = req.query as { engineId?: string };
+    const token = getNodeToken(req);
+    if (!token) return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Node Bearer token is required' } });
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(engineId)) {
+      return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Invalid engineId' } });
+    }
 
     const node = await prisma.workerNode.findUnique({ where: { token } });
     if (!node) return reply.status(403).send({ error: { code: 'FORBIDDEN', message: 'Unknown node token' } });
@@ -136,6 +154,11 @@ export const nodeRoutes: FastifyPluginAsync = async (app) => {
     });
 
     if (claimed.count === 0) return reply.send({ data: null }); // race — another node grabbed it
+
+    await prisma.workerNode.update({
+      where: { id: node.id },
+      data: { activeJobs: { increment: 1 }, lastSeenAt: new Date(), status: 'online' },
+    });
 
     const full = await prisma.job.findUniqueOrThrow({ where: { id: job.id } });
     eventBus.publish({
@@ -157,18 +180,22 @@ export const nodeRoutes: FastifyPluginAsync = async (app) => {
   // POST /nodes/work/:jobId/complete — node reports job done
   app.post('/nodes/work/:jobId/complete', async (req, reply) => {
     const { jobId } = req.params as { jobId: string };
-    const { token, resultRef, resultMetadata } = (req.body ?? {}) as {
-      token: string; resultRef?: string; resultMetadata?: string;
+    const { resultRef, resultMetadata } = (req.body ?? {}) as {
+      resultRef?: string; resultMetadata?: string;
     };
-    if (!token) return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'token required' } });
+    const token = getNodeToken(req);
+    if (!token) return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Node Bearer token is required' } });
 
     const node = await prisma.workerNode.findUnique({ where: { token } });
     if (!node) return reply.status(403).send({ error: { code: 'FORBIDDEN', message: 'Unknown node token' } });
 
-    await prisma.job.updateMany({
-      where: { id: jobId, nodeId: node.id },
+    const completed = await prisma.job.updateMany({
+      where: { id: jobId, nodeId: node.id, status: 'running' },
       data: { status: 'completed', progress: 100, resultRef: resultRef ?? null, resultMetadata: resultMetadata ?? null, completedAt: new Date() },
     });
+    if (completed.count === 0) {
+      return reply.status(409).send({ error: { code: 'JOB_NOT_OWNED_OR_FINISHED', message: 'Job is not running on this node.' } });
+    }
 
     await prisma.workerNode.update({
       where: { id: node.id },
@@ -187,18 +214,22 @@ export const nodeRoutes: FastifyPluginAsync = async (app) => {
   // POST /nodes/work/:jobId/fail — node reports job failure
   app.post('/nodes/work/:jobId/fail', async (req, reply) => {
     const { jobId } = req.params as { jobId: string };
-    const { token, errorCode = 'NODE_ERROR', errorMessage = 'Unknown error' } = (req.body ?? {}) as {
-      token: string; errorCode: string; errorMessage: string;
+    const { errorCode = 'NODE_ERROR', errorMessage = 'Unknown error' } = (req.body ?? {}) as {
+      errorCode: string; errorMessage: string;
     };
-    if (!token) return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'token required' } });
+    const token = getNodeToken(req);
+    if (!token) return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'Node Bearer token is required' } });
 
     const node = await prisma.workerNode.findUnique({ where: { token } });
     if (!node) return reply.status(403).send({ error: { code: 'FORBIDDEN', message: 'Unknown node token' } });
 
-    await prisma.job.updateMany({
-      where: { id: jobId, nodeId: node.id },
+    const failed = await prisma.job.updateMany({
+      where: { id: jobId, nodeId: node.id, status: 'running' },
       data: { status: 'failed', errorCode, errorMessage, completedAt: new Date() },
     });
+    if (failed.count === 0) {
+      return reply.status(409).send({ error: { code: 'JOB_NOT_OWNED_OR_FINISHED', message: 'Job is not running on this node.' } });
+    }
 
     await prisma.workerNode.update({
       where: { id: node.id },
