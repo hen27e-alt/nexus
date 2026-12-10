@@ -71,7 +71,7 @@ function MainLayout() {
     return unsub;
   }, []);
 
-  const nav = [
+  const nav: Array<{ id: Page; label: string; icon: string; count?: number }> = [
     { id: 'home' as const, label: t.home, icon: '◫' },
     { id: 'engines' as const, label: t.engines, icon: '◇', count: onlineEngineCount },
     { id: 'jobs' as const, label: t.jobs, icon: '⌁', count: activeJobCount },
