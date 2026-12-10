@@ -7,27 +7,28 @@ import { Engines } from './pages/Engines';
 import { Jobs } from './pages/Jobs';
 import { Channels } from './pages/Channels';
 import { HomeInspector } from './pages/HomeInspector';
+import { Settings } from './pages/Settings';
 import { serverApi } from './hooks/useServerApi';
+import { PreferencesProvider, usePreferences, copy, type LandingPage } from './preferences/Preferences';
 
-type Page = 'home' | 'engines' | 'jobs' | 'channels' | 'network' | 'settings';
+type Page = LandingPage | 'settings';
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppShell />
-    </AuthProvider>
+    <PreferencesProvider>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </PreferencesProvider>
   );
 }
 
 function AppShell() {
   const { user, loading } = useAuth();
+  const { preferences } = usePreferences();
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#0a0f1e', color: '#6b7280', fontSize: 14 }}>
-        Loading…
-      </div>
-    );
+    return <div className="boot-screen"><div className="brand-mark">N</div><div className="boot-wordmark">NEXUS</div><span>{preferences.language === 'he' ? 'מאתחל סביבת עבודה' : 'Preparing workspace'}</span></div>;
   }
 
   if (!user) return <Login />;
@@ -36,7 +37,9 @@ function AppShell() {
 
 function MainLayout() {
   const { user, logout } = useAuth();
-  const [page, setPage] = useState<Page>('home');
+  const { preferences } = usePreferences();
+  const t = copy[preferences.language];
+  const [page, setPage] = useState<Page>(preferences.landingPage);
   const [serverStatus, setServerStatus] = useState<ServerStatus>({ connected: false, version: null, uptime_sec: null });
   const [engineCount, setEngineCount] = useState(0);
   const [onlineEngineCount, setOnlineEngineCount] = useState(0);
@@ -63,96 +66,61 @@ function MainLayout() {
   useEffect(() => {
     const unsub = window.nexusAPI.events.onJobUpdate((event: NexusEvent) => {
       if (event.type === 'job.created') setActiveJobCount((n) => n + 1);
-      if (event.type === 'job.completed' || event.type === 'job.failed') {
-        setActiveJobCount((n) => Math.max(0, n - 1));
-      }
+      if (event.type === 'job.completed' || event.type === 'job.failed') setActiveJobCount((n) => Math.max(0, n - 1));
     });
     return unsub;
   }, []);
+
+  const nav = [
+    { id: 'home' as const, label: t.home, icon: '◫' },
+    { id: 'engines' as const, label: t.engines, icon: '◇', count: onlineEngineCount },
+    { id: 'jobs' as const, label: t.jobs, icon: '⌁', count: activeJobCount },
+    { id: 'channels' as const, label: t.channels, icon: '▤' },
+    { id: 'network' as const, label: t.network, icon: '⌘' },
+  ];
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="sidebar-logo">
-          <span className="logo-text">NEXUS</span>
+          <div className="brand-lockup"><div className="brand-mark">N</div><div><span className="logo-text">NEXUS</span><span className="brand-caption">OPERATING ENVIRONMENT</span></div></div>
           <span className="logo-version">v0.1.0</span>
         </div>
 
+        <div className="nav-caption">{preferences.language === 'he' ? 'סביבת עבודה' : 'WORKSPACE'}</div>
         <nav className="sidebar-nav">
-          <button onClick={() => setPage('home')} className={`nav-item ${page === 'home' ? 'active' : ''}`}>
-            <span className="nav-icon">◉</span>
-            <span>Home</span>
-          </button>
-          <button onClick={() => setPage('engines')} className={`nav-item ${page === 'engines' ? 'active' : ''}`}>
-            <span className="nav-icon">⚙</span>
-            <span>Engines</span>
-            {onlineEngineCount > 0 && (
-              <span style={{ marginLeft: 'auto', fontSize: 10, color: '#22c55e', background: '#052e16', borderRadius: 10, padding: '1px 6px' }}>
-                {onlineEngineCount}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setPage('jobs')} className={`nav-item ${page === 'jobs' ? 'active' : ''}`}>
-            <span className="nav-icon">▶</span>
-            <span>Jobs</span>
-            {activeJobCount > 0 && (
-              <span style={{ marginLeft: 'auto', fontSize: 10, color: '#06b6d4', background: '#0c2a3a', borderRadius: 10, padding: '1px 6px' }}>
-                {activeJobCount}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setPage('channels')} className={`nav-item ${page === 'channels' ? 'active' : ''}`}>
-            <span className="nav-icon">⬡</span>
-            <span>Channels</span>
-          </button>
-          <button onClick={() => setPage('network')} className={`nav-item ${page === 'network' ? 'active' : ''}`}>
-            <span className="nav-icon">⌂</span>
-            <span>Network</span>
-          </button>
-          <button onClick={() => setPage('settings')} className={`nav-item ${page === 'settings' ? 'active' : ''}`}>
-            <span className="nav-icon">⚑</span>
-            <span>Settings</span>
-          </button>
+          {nav.map((item) => (
+            <button key={item.id} onClick={() => setPage(item.id)} className={`nav-item ${page === item.id ? 'active' : ''}`}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <span>{item.label}</span>
+              {!!item.count && <span className="nav-count">{item.count}</span>}
+            </button>
+          ))}
         </nav>
 
-        <div className="sidebar-footer">
-          <div className={`server-indicator ${serverStatus.connected ? 'connected' : 'disconnected'}`}>
-            <span className="indicator-dot" />
-            <span>{serverStatus.connected ? `v${serverStatus.version}` : 'Server offline'}</span>
-          </div>
-          <button
-            onClick={logout}
-            style={{ marginTop: 8, fontSize: 11, color: '#4b5563', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-          >
-            Sign out ({user?.email})
+        <div className="sidebar-bottom">
+          <button onClick={() => setPage('settings')} className={`nav-item ${page === 'settings' ? 'active' : ''}`}>
+            <span className="nav-icon" aria-hidden="true">⚙</span><span>{t.settings}</span>
           </button>
+          <div className={`server-indicator ${serverStatus.connected ? 'connected' : 'disconnected'}`}>
+            <span className="indicator-dot" /><span>{serverStatus.connected ? `SERVER · v${serverStatus.version}` : t.serverOffline}</span>
+          </div>
+          <div className="account-strip">
+            <div className="account-avatar">{(user?.displayName || user?.email || 'N').slice(0, 1).toUpperCase()}</div>
+            <div className="account-copy"><strong>{user?.displayName || user?.email}</strong><span>{user?.role || 'user'}</span></div>
+            <button className="signout-button" onClick={logout} title={t.signOut} aria-label={t.signOut}>↗</button>
+          </div>
         </div>
       </aside>
 
       <main className="content">
-        {page === 'home' && (
-          <Dashboard
-            serverStatus={serverStatus}
-            engineCount={engineCount}
-            onlineEngineCount={onlineEngineCount}
-            activeJobCount={activeJobCount}
-          />
-        )}
+        {page === 'home' && <Dashboard serverStatus={serverStatus} engineCount={engineCount} onlineEngineCount={onlineEngineCount} activeJobCount={activeJobCount} />}
         {page === 'engines' && <Engines />}
         {page === 'jobs' && <Jobs />}
         {page === 'channels' && <Channels />}
         {page === 'network' && <HomeInspector />}
-        {page === 'settings' && <Placeholder title="Settings" />}
+        {page === 'settings' && <Settings />}
       </main>
-    </div>
-  );
-}
-
-function Placeholder({ title }: { title: string }) {
-  return (
-    <div style={{ padding: '32px 40px' }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, color: '#f9fafb', marginBottom: 8 }}>{title}</h1>
-      <p style={{ color: '#4b5563', fontSize: 13 }}>Coming in a future phase.</p>
     </div>
   );
 }
