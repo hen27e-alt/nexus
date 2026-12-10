@@ -202,7 +202,7 @@ class LeonidasClient:
         """POST /jobs/{item_id}/approve — approve a job for publishing."""
         client = self._require_client()
         try:
-            r = await client.post(f"/jobs/{item_id}/approve")
+            r = await client.post(f"/jobs/{item_id}/approve", json={})
             return self._handle_response(r)
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             raise LeonidasUnavailableError(type(exc).__name__) from exc
@@ -220,7 +220,7 @@ class LeonidasClient:
         """POST /jobs/{item_id}/rerender — trigger a re-render."""
         client = self._require_client()
         try:
-            r = await client.post(f"/jobs/{item_id}/rerender")
+            r = await client.post(f"/jobs/{item_id}/rerender", json={})
             return self._handle_response(r)
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             raise LeonidasUnavailableError(type(exc).__name__) from exc

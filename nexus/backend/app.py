@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import pathlib
 from contextlib import asynccontextmanager
 
@@ -13,17 +14,18 @@ from fastapi.responses import FileResponse
 
 from nexus.backend.routes import engines as engines_router
 from nexus.backend.routes import jobs as jobs_router
+from nexus.backend.routes import orchestration as orchestration_router
 from nexus.backend.routes import studio_proxy as studio_proxy_router
 
 logger = logging.getLogger(__name__)
 
 _PROBE_INTERVAL_SECS = 60
 
-# Studio HTML is co-located in the LEONIDAS repo
-_STUDIO_PATH = (
-    pathlib.Path(__file__).parent.parent.parent / "leonidas" /
-    "src" / "leonidas" / "static" / "studio.html"
-)
+# NEXUS owns its control-center UI; an explicit override remains available.
+_DEFAULT_STUDIO_PATH = pathlib.Path(__file__).resolve().parent / "static" / "studio.html"
+_STUDIO_PATH = pathlib.Path(
+    os.environ.get("NEXUS_STUDIO_PATH", str(_DEFAULT_STUDIO_PATH))
+).expanduser().resolve()
 
 
 async def _health_probe_loop() -> None:
@@ -80,8 +82,8 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(
         title="NEXUS Backend",
-        description="Central orchestration layer for LEONIDAS production engine.",
-        version="0.1.0",
+        description="Central orchestration layer for independent production platforms.",
+        version="0.2.0",
         lifespan=lifespan,
     )
 
@@ -103,6 +105,7 @@ def create_app() -> FastAPI:
 
     app.include_router(engines_router.router)
     app.include_router(jobs_router.router)
+    app.include_router(orchestration_router.router)
 
     # ── Studio UI served from NEXUS at /studio ───────────────────────────────
     if _STUDIO_PATH.exists():
@@ -112,7 +115,7 @@ def create_app() -> FastAPI:
 
     @app.get("/", include_in_schema=False)
     async def root():
-        return {"service": "NEXUS Backend", "version": "0.1.0", "status": "ok"}
+        return {"service": "NEXUS Backend", "version": "0.2.0", "status": "ok"}
 
     @app.get("/health", tags=["system"])
     async def health():
