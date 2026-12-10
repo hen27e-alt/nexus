@@ -1,0 +1,49 @@
+name: NEXUS CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+      - "fix/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.0.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck all workspaces
+        run: pnpm -r --if-present typecheck
+
+      - name: Build all workspaces
+        run: pnpm -r --if-present build
+
+      - name: Test NEXUS SERVER
+        run: pnpm --filter @nexus/server test
+
+      - name: Test NEXUS MCP
+        run: pnpm --filter @nexus/mcp test
+
+      - name: Test HOME INSPECTOR
+        run: pnpm --filter @nexus/home-inspector test
