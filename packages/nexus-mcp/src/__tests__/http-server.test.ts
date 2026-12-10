@@ -88,7 +88,9 @@ function buildTestApp(overrideToken?: string): { app: Express; httpServer: HttpS
   app.all('/mcp', async (req, res) => {
     const mcpServer = new Server({ name: 'nexus-mcp-http-test', version: '0.1.0' }, { capabilities: { tools: {} } });
 
-    mcpServer.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+    mcpServer.setRequestHandler(ListToolsRequestSchema, async () => ({
+      tools: TOOLS.filter((t) => READ_ONLY_TOOL_NAMES.has(t.name) && t.name !== 'nexus_submit_job'),
+    }));
 
     mcpServer.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;

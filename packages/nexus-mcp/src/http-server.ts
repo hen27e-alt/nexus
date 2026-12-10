@@ -143,7 +143,7 @@ function createMcpServerForRequest(): { server: Server; transport: StreamableHTT
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: TOOLS,
+    tools: TOOLS.filter((t) => READ_ONLY_TOOL_NAMES.has(t.name) && t.name !== 'nexus_submit_job'),
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
