@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hmac
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -45,4 +45,20 @@ async def list_capabilities():
 @router.post("/plans", dependencies=[Depends(_require_token)])
 async def create_plan(body: PlanRequest):
     """Create a zero-spend production plan. Does not dispatch or execute jobs."""
+    return create_production_plan(body.idea, body.requested_output)
+
+
+def _require_local_browser(request: Request) -> None:
+    """Allow the local Studio UI to plan without exposing a bearer token in HTML."""
+    client_host = request.client.host if request.client else ""
+    if client_host not in {"127.0.0.1", "::1", "localhost"}:
+        raise HTTPException(status_code=403, detail="This endpoint is available only from the local machine.")
+    origin = request.headers.get("origin")
+    if origin and origin not in {"http://127.0.0.1:7700", "http://localhost:7700"}:
+        raise HTTPException(status_code=403, detail="Untrusted browser origin.")
+
+
+@router.post("/local/plans", dependencies=[Depends(_require_local_browser)])
+async def create_local_plan(body: PlanRequest):
+    """Local-only Studio endpoint; creates a draft plan and never executes work."""
     return create_production_plan(body.idea, body.requested_output)
