@@ -189,6 +189,60 @@ class LeonidasClient:
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             raise LeonidasUnavailableError(type(exc).__name__) from exc
 
+    async def update_caption(self, item_id: str, caption: str) -> dict:
+        """PATCH /jobs/{item_id}/caption — update production caption."""
+        client = self._require_client()
+        try:
+            r = await client.patch(f"/jobs/{item_id}/caption", json={"caption": caption})
+            return self._handle_response(r)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise LeonidasUnavailableError(type(exc).__name__) from exc
+
+    async def approve_job(self, item_id: str) -> dict:
+        """POST /jobs/{item_id}/approve — approve a job for publishing."""
+        client = self._require_client()
+        try:
+            r = await client.post(f"/jobs/{item_id}/approve")
+            return self._handle_response(r)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise LeonidasUnavailableError(type(exc).__name__) from exc
+
+    async def reject_job(self, item_id: str, reason: str = "") -> dict:
+        """POST /jobs/{item_id}/reject — reject a job."""
+        client = self._require_client()
+        try:
+            r = await client.post(f"/jobs/{item_id}/reject", json={"reason": reason})
+            return self._handle_response(r)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise LeonidasUnavailableError(type(exc).__name__) from exc
+
+    async def rerender_job(self, item_id: str) -> dict:
+        """POST /jobs/{item_id}/rerender — trigger a re-render."""
+        client = self._require_client()
+        try:
+            r = await client.post(f"/jobs/{item_id}/rerender")
+            return self._handle_response(r)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise LeonidasUnavailableError(type(exc).__name__) from exc
+
+    async def discovery_search(self, payload: dict) -> dict:
+        """POST /api/v1/discovery/search — proxy discovery to LEONIDAS."""
+        client = self._require_client()
+        try:
+            r = await client.post("/api/v1/discovery/search", json=payload)
+            return self._handle_response(r)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise LeonidasUnavailableError(type(exc).__name__) from exc
+
+    async def discovery_import(self, payload: dict) -> dict:
+        """POST /api/v1/discovery/import — import a discovered item."""
+        client = self._require_client()
+        try:
+            r = await client.post("/api/v1/discovery/import", json=payload)
+            return self._handle_response(r)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise LeonidasUnavailableError(type(exc).__name__) from exc
+
 
 # ── Async context manager helper for FastAPI dependency injection ────────────
 

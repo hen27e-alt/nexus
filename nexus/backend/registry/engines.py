@@ -21,6 +21,23 @@ class EngineRegistration:
     registered_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     last_seen: datetime | None = None
     healthy: bool | None = None
+    reachable: bool | None = None
+    last_health: dict = field(default_factory=dict)
+
+    @property
+    def online(self) -> bool:
+        """True if engine is reachable (even if degraded)."""
+        return self.reachable is True
+
+    @property
+    def status(self) -> str:
+        if self.reachable is None:
+            return "unknown"
+        if not self.reachable:
+            return "offline"
+        if self.healthy is False:
+            return "degraded"
+        return "online"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -31,6 +48,9 @@ class EngineRegistration:
             "registered_at": self.registered_at.isoformat(),
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
             "healthy": self.healthy,
+            "reachable": self.reachable,
+            "status": self.status,
+            "last_health": self.last_health,
         }
 
 
@@ -49,10 +69,19 @@ class EngineRegistry:
     def list_all(self) -> list[dict]:
         return [e.to_dict() for e in self._engines.values()]
 
-    def update_health(self, engine_id: str, healthy: bool) -> None:
+    def update_health(
+        self,
+        engine_id: str,
+        healthy: bool,
+        reachable: bool = True,
+        last_health: dict | None = None,
+    ) -> None:
         if engine := self._engines.get(engine_id):
             engine.healthy = healthy
+            engine.reachable = reachable
             engine.last_seen = datetime.now(timezone.utc)
+            if last_health is not None:
+                engine.last_health = last_health
 
     def update_capabilities(self, engine_id: str, capabilities: list[str]) -> None:
         if engine := self._engines.get(engine_id):
@@ -78,13 +107,15 @@ def build_default_registry() -> EngineRegistry:
                 "list_jobs",
                 "get_job",
                 "submit_job",
+                "discovery_search",
+                "discovery_import",
             ],
         )
     )
     return registry
 
 
-# Module-level singleton — imported by app.py and routes
+# Module-level singleton
 _registry: EngineRegistry | None = None
 
 

@@ -198,3 +198,207 @@ def test_submit_job_missing_fields(client, auth_headers):
         headers=auth_headers,
     )
     assert r.status_code == 422
+
+
+# ── PATCH /engines/leonidas/jobs/{id}/caption ─────────────────────────────────
+
+def test_update_caption_ok(client, auth_headers):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.patch("/jobs/abc123/caption").mock(
+            return_value=httpx.Response(200, json={"item_id": "abc123", "caption": "new cap"})
+        )
+        r = client.patch(
+            "/engines/leonidas/jobs/abc123/caption",
+            json={"caption": "new cap"},
+            headers=auth_headers,
+        )
+    assert r.status_code == 200
+    assert r.json()["caption"] == "new cap"
+
+
+def test_update_caption_no_auth(client):
+    r = client.patch(
+        "/engines/leonidas/jobs/abc123/caption",
+        json={"caption": "new cap"},
+    )
+    assert r.status_code == 401
+
+
+def test_update_caption_leonidas_down(client, auth_headers):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.patch("/jobs/abc123/caption").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.patch(
+            "/engines/leonidas/jobs/abc123/caption",
+            json={"caption": "new cap"},
+            headers=auth_headers,
+        )
+    assert r.status_code == 503
+
+
+# ── POST /engines/leonidas/jobs/{id}/approve ──────────────────────────────────
+
+def test_approve_job_ok(client, auth_headers):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/jobs/abc123/approve").mock(
+            return_value=httpx.Response(200, json={"item_id": "abc123", "status": "approved"})
+        )
+        r = client.post("/engines/leonidas/jobs/abc123/approve", headers=auth_headers)
+    assert r.status_code == 200
+    assert r.json()["status"] == "approved"
+
+
+def test_approve_job_no_auth(client):
+    r = client.post("/engines/leonidas/jobs/abc123/approve")
+    assert r.status_code == 401
+
+
+def test_approve_job_leonidas_down(client, auth_headers):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/jobs/abc123/approve").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.post("/engines/leonidas/jobs/abc123/approve", headers=auth_headers)
+    assert r.status_code == 503
+
+
+# ── POST /engines/leonidas/jobs/{id}/reject ───────────────────────────────────
+
+def test_reject_job_ok(client, auth_headers):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/jobs/abc123/reject").mock(
+            return_value=httpx.Response(200, json={"item_id": "abc123", "status": "rejected"})
+        )
+        r = client.post(
+            "/engines/leonidas/jobs/abc123/reject",
+            json={"reason": "wrong channel"},
+            headers=auth_headers,
+        )
+    assert r.status_code == 200
+
+
+def test_reject_job_no_auth(client):
+    r = client.post("/engines/leonidas/jobs/abc123/reject", json={"reason": "x"})
+    assert r.status_code == 401
+
+
+# ── POST /engines/leonidas/jobs/{id}/rerender ─────────────────────────────────
+
+def test_rerender_job_ok(client, auth_headers):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/jobs/abc123/rerender").mock(
+            return_value=httpx.Response(202, json={"item_id": "abc123", "status": "pending"})
+        )
+        r = client.post("/engines/leonidas/jobs/abc123/rerender", headers=auth_headers)
+    assert r.status_code == 202
+
+
+def test_rerender_job_no_auth(client):
+    r = client.post("/engines/leonidas/jobs/abc123/rerender")
+    assert r.status_code == 401
+
+
+def test_rerender_job_leonidas_down(client, auth_headers):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/jobs/abc123/rerender").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.post("/engines/leonidas/jobs/abc123/rerender", headers=auth_headers)
+    assert r.status_code == 503
+
+
+# ── POST /engines/leonidas/discovery/search ───────────────────────────────────
+
+def test_discovery_search_ok(client):
+    discovery_response = {
+        "results": [
+            {"id": "yt_abc", "title": "Test Song", "provider": "youtube", "score": 95}
+        ],
+        "total": 1,
+        "query": "test song",
+        "providers_used": ["youtube"],
+        "statuses": {"youtube": "ok"},
+        "took_ms": 120,
+    }
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/api/v1/discovery/search").mock(
+            return_value=httpx.Response(200, json=discovery_response)
+        )
+        r = client.post(
+            "/engines/leonidas/discovery/search",
+            json={"query": "test song", "providers": ["youtube"]},
+        )
+    assert r.status_code == 200
+    assert r.json()["total"] == 1
+    assert r.json()["results"][0]["score"] == 95
+
+
+def test_discovery_search_leonidas_down(client):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/api/v1/discovery/search").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.post(
+            "/engines/leonidas/discovery/search",
+            json={"query": "test", "providers": ["youtube"]},
+        )
+    assert r.status_code == 503
+
+
+def test_discovery_search_401_from_leonidas(client):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/api/v1/discovery/search").mock(return_value=httpx.Response(401))
+        r = client.post(
+            "/engines/leonidas/discovery/search",
+            json={"query": "test", "providers": ["youtube"]},
+        )
+    assert r.status_code == 502
+
+
+# ── POST /engines/leonidas/discovery/import ───────────────────────────────────
+
+def test_discovery_import_ok(client, auth_headers):
+    import_response = {"item_id": "imp789", "status": "pending"}
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/api/v1/discovery/import").mock(
+            return_value=httpx.Response(202, json=import_response)
+        )
+        r = client.post(
+            "/engines/leonidas/discovery/import",
+            json={"id": "yt_abc", "provider": "youtube", "channel": "hebrew_tiktok"},
+            headers=auth_headers,
+        )
+    assert r.status_code == 202
+    assert r.json()["item_id"] == "imp789"
+
+
+def test_discovery_import_no_auth(client):
+    r = client.post(
+        "/engines/leonidas/discovery/import",
+        json={"id": "yt_abc", "provider": "youtube"},
+    )
+    assert r.status_code == 401
+
+
+def test_discovery_import_leonidas_down(client, auth_headers):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/api/v1/discovery/import").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.post(
+            "/engines/leonidas/discovery/import",
+            json={"id": "yt_abc", "provider": "youtube"},
+            headers=auth_headers,
+        )
+    assert r.status_code == 503
+
+
+# ── Token never leaks ──────────────────────────────────────────────────────────
+
+def test_token_never_in_error_responses(client):
+    """The real NEXUS_AUTH_TOKEN must never appear in any error response."""
+    token = "test-token-nexus"
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.get("/health").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.get("/engines/leonidas/health")
+    assert token not in r.text
+
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/jobs").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.post(
+            "/engines/leonidas/jobs",
+            json={"url": "https://www.youtube.com/watch?v=x", "channel": "hebrew_tiktok"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    assert token not in r.text

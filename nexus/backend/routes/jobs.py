@@ -128,3 +128,129 @@ async def submit_job(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except LeonidasAuthError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+# ── Job lifecycle actions ──────────────────────────────────────────────────────
+
+class UpdateCaptionRequest(BaseModel):
+    caption: str = Field(..., description="New caption text")
+
+
+class RejectJobRequest(BaseModel):
+    reason: str = Field("", description="Rejection reason")
+
+
+@router.patch(
+    "/{engine_id}/jobs/{item_id}/caption",
+    dependencies=[Depends(_verify_nexus_token)],
+    summary="Update job caption (WRITE — requires auth)",
+)
+async def update_caption(
+    body: UpdateCaptionRequest,
+    engine_id: str = Path(...),
+    item_id: str = Path(...),
+):
+    _engine_or_404(engine_id)
+    if engine_id != "leonidas":
+        raise HTTPException(status_code=501, detail="Engine not supported yet.")
+    async with get_leonidas_client() as client:
+        try:
+            return await client.update_caption(item_id, body.caption)
+        except LeonidasUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except LeonidasAuthError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{engine_id}/jobs/{item_id}/approve",
+    dependencies=[Depends(_verify_nexus_token)],
+    summary="Approve job for publishing (WRITE — requires auth)",
+)
+async def approve_job(engine_id: str = Path(...), item_id: str = Path(...)):
+    _engine_or_404(engine_id)
+    if engine_id != "leonidas":
+        raise HTTPException(status_code=501, detail="Engine not supported yet.")
+    async with get_leonidas_client() as client:
+        try:
+            return await client.approve_job(item_id)
+        except LeonidasUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except LeonidasAuthError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{engine_id}/jobs/{item_id}/reject",
+    dependencies=[Depends(_verify_nexus_token)],
+    summary="Reject a job (WRITE — requires auth)",
+)
+async def reject_job(
+    body: RejectJobRequest,
+    engine_id: str = Path(...),
+    item_id: str = Path(...),
+):
+    _engine_or_404(engine_id)
+    if engine_id != "leonidas":
+        raise HTTPException(status_code=501, detail="Engine not supported yet.")
+    async with get_leonidas_client() as client:
+        try:
+            return await client.reject_job(item_id, body.reason)
+        except LeonidasUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except LeonidasAuthError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{engine_id}/jobs/{item_id}/rerender",
+    status_code=202,
+    dependencies=[Depends(_verify_nexus_token)],
+    summary="Re-render a job (WRITE — requires auth)",
+)
+async def rerender_job(engine_id: str = Path(...), item_id: str = Path(...)):
+    _engine_or_404(engine_id)
+    if engine_id != "leonidas":
+        raise HTTPException(status_code=501, detail="Engine not supported yet.")
+    async with get_leonidas_client() as client:
+        try:
+            return await client.rerender_job(item_id)
+        except LeonidasUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except LeonidasAuthError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+# ── Discovery proxy ────────────────────────────────────────────────────────────
+
+@router.post("/{engine_id}/discovery/search", summary="Discovery search (proxied to LEONIDAS)")
+async def discovery_search(body: dict, engine_id: str = Path(...)):
+    _engine_or_404(engine_id)
+    if engine_id != "leonidas":
+        raise HTTPException(status_code=501, detail="Engine not supported yet.")
+    async with get_leonidas_client() as client:
+        try:
+            return await client.discovery_search(body)
+        except LeonidasUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except LeonidasAuthError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{engine_id}/discovery/import",
+    status_code=202,
+    dependencies=[Depends(_verify_nexus_token)],
+    summary="Discovery import (WRITE — requires auth)",
+)
+async def discovery_import(body: dict, engine_id: str = Path(...)):
+    _engine_or_404(engine_id)
+    if engine_id != "leonidas":
+        raise HTTPException(status_code=501, detail="Engine not supported yet.")
+    async with get_leonidas_client() as client:
+        try:
+            return await client.discovery_import(body)
+        except LeonidasUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except LeonidasAuthError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
