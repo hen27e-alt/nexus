@@ -109,8 +109,9 @@ try {
   throw "NEXUS process is running but health check failed. Inspect $NexusLog and $($NexusLog).err. Details: $($_.Exception.Message)"
 }
 try {
-  Invoke-RestMethod -Uri "http://127.0.0.1:8700/health" -TimeoutSec 8 | Out-Null
-  Write-Host "LEONIDAS is responding on 8700." -ForegroundColor Green
+  $HealthHeaders = @{ Authorization = "Bearer $Token" }
+  Invoke-RestMethod -Uri "http://127.0.0.1:8700/health" -Headers $HealthHeaders -TimeoutSec 8 | Out-Null
+  Write-Host "LEONIDAS is responding on 8700 (authenticated)." -ForegroundColor Green
 } catch {
   throw "LEONIDAS process is running but health check failed. Inspect $LeoLog and $($LeoLog).err. Details: $($_.Exception.Message)"
 }
