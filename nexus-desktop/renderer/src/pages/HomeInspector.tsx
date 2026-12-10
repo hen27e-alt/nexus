@@ -22,78 +22,106 @@ interface Overview {
   interfaces: Array<{ name: string; address: string; subnet: string }>;
 }
 
-const DEVICE_TYPE_ICONS: Record<string, string> = {
-  gateway: '🌐',
-  'mesh-node': '📡',
-  tv: '📺',
-  streamer: '📺',
-  phone: '📱',
-  computer: '💻',
-  tablet: '📱',
-  camera: '📷',
-  nas: '🗄️',
-  printer: '🖨️',
-  iot: '💡',
-  router: '🌐',
-  unknown: '❓',
+const TYPE_ICONS: Record<string, string> = {
+  gateway: '⬡', router: '⬡', 'mesh-node': '◈',
+  tv: '⬜', streamer: '⬜', phone: '▭', tablet: '▭',
+  computer: '▣', nas: '▪', printer: '▫', camera: '◉',
+  iot: '◎', unknown: '○',
 };
 
-const ROOM_OPTIONS = ['Living Room', 'Bedroom', 'Kids Room', 'Kitchen', 'Office', 'Hallway', 'Bathroom'];
+const TYPE_COLORS: Record<string, string> = {
+  gateway: '#38bdf8', router: '#38bdf8', 'mesh-node': '#818cf8',
+  tv: '#a78bfa', streamer: '#a78bfa', phone: '#34d399', tablet: '#34d399',
+  computer: '#fbbf24', nas: '#f97316', printer: '#6b7280', camera: '#f43f5e',
+  iot: '#22d3ee', unknown: '#4b5563',
+};
 
-function DeviceRow({ device, onAssignRoom }: { device: Device; onAssignRoom: (ip: string, room: string) => void }) {
+const ROOM_OPTIONS = ['Living Room', 'Bedroom', 'Office', 'Kitchen', 'Kids Room', 'Bathroom', 'Hallway', 'Other'];
+
+function DeviceCard({ device, onAssignRoom }: { device: Device; onAssignRoom: (ip: string, room: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [roomVal, setRoomVal] = useState(device.room ?? '');
-  const icon = DEVICE_TYPE_ICONS[device.deviceType] ?? '❓';
+  const icon = TYPE_ICONS[device.deviceType] ?? '○';
+  const color = TYPE_COLORS[device.deviceType] ?? '#4b5563';
   const label = device.deviceLabel ?? device.hostname ?? device.vendor ?? device.deviceType;
 
-  const saveRoom = () => {
-    onAssignRoom(device.ip, roomVal);
-    setEditing(false);
-  };
+  const save = () => { onAssignRoom(device.ip, roomVal); setEditing(false); };
 
   return (
     <div style={{
-      background: device.isInfrastructure ? '#0f1f3d' : '#111827',
-      border: device.isInfrastructure ? '1px solid #1e3a5f' : '1px solid #1f2937',
-      borderRadius: 6,
-      padding: '10px 14px',
+      background: device.isInfrastructure ? 'rgba(56,189,248,0.04)' : 'var(--surface)',
+      border: `1px solid ${device.isInfrastructure ? 'rgba(56,189,248,0.2)' : 'var(--border)'}`,
+      borderRadius: 'var(--radius)',
+      padding: '12px 16px',
       display: 'flex',
       alignItems: 'center',
-      gap: 12,
-      fontSize: 13,
-    }}>
-      <span style={{ fontSize: 18, minWidth: 24, textAlign: 'center' }}>{icon}</span>
-      <span style={{ fontFamily: 'monospace', color: '#60a5fa', minWidth: 110 }}>{device.ip}</span>
+      gap: 14,
+      transition: 'background 0.1s',
+    }}
+    onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = device.isInfrastructure ? 'rgba(56,189,248,0.07)' : 'var(--surface-hover)'; }}
+    onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = device.isInfrastructure ? 'rgba(56,189,248,0.04)' : 'var(--surface)'; }}
+    >
+      {/* Type icon */}
+      <div style={{
+        width: 36, height: 36, borderRadius: 8,
+        background: `${color}14`,
+        border: `1px solid ${color}30`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 16, color, flexShrink: 0,
+      }}>
+        {icon}
+      </div>
+
+      {/* IP + label */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ color: '#f9fafb', fontWeight: device.isInfrastructure ? 600 : 400 }}>{label}</div>
-        {device.mac && <div style={{ color: '#4b5563', fontSize: 11, fontFamily: 'monospace' }}>{device.mac}{device.vendor ? ` · ${device.vendor}` : ''}</div>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+          <span style={{ color: 'var(--text)', fontWeight: 600, fontSize: 13 }}>{label}</span>
+          {device.isInfrastructure && (
+            <span style={{ fontSize: 10, background: 'rgba(56,189,248,0.1)', color: 'var(--accent)', padding: '1px 6px', borderRadius: 10, fontWeight: 600 }}>INFRA</span>
+          )}
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--accent)' }}>{device.ip}</span>
+          {device.mac && <span style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-muted)' }}>{device.mac}</span>}
+          {device.vendor && <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{device.vendor}</span>}
+        </div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, minWidth: 100 }}>
+
+      {/* Stats */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
         {device.responseTimeMs !== null && (
-          <span style={{ color: '#4ade80', fontSize: 11 }}>{device.responseTimeMs.toFixed(0)}ms</span>
+          <span style={{ fontSize: 11, color: device.responseTimeMs < 10 ? 'var(--ok)' : device.responseTimeMs < 50 ? 'var(--warn)' : 'var(--error)', fontFamily: 'monospace' }}>
+            {device.responseTimeMs.toFixed(0)} ms
+          </span>
         )}
-        <span style={{ color: '#374151', fontSize: 10 }}>{device.discoveredVia.join('+')}</span>
+        {device.discoveredVia.length > 0 && (
+          <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>{device.discoveredVia.join(' · ')}</span>
+        )}
       </div>
-      <div style={{ minWidth: 120, textAlign: 'right' }}>
+
+      {/* Room */}
+      <div style={{ minWidth: 130, flexShrink: 0 }}>
         {editing ? (
           <div style={{ display: 'flex', gap: 4 }}>
             <select
               value={roomVal}
               onChange={(e) => setRoomVal(e.target.value)}
-              style={{ background: '#1f2937', color: '#d1d5db', border: '1px solid #374151', borderRadius: 4, padding: '2px 4px', fontSize: 12 }}
+              className="input"
+              style={{ flex: 1, padding: '3px 6px', fontSize: 11 }}
             >
               <option value=''>— clear —</option>
               {ROOM_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
-            <button onClick={saveRoom} style={{ background: '#1d4ed8', color: '#fff', border: 'none', borderRadius: 4, padding: '2px 8px', cursor: 'pointer', fontSize: 12 }}>✓</button>
-            <button onClick={() => setEditing(false)} style={{ background: '#374151', color: '#d1d5db', border: 'none', borderRadius: 4, padding: '2px 8px', cursor: 'pointer', fontSize: 12 }}>✕</button>
+            <button onClick={save} className="btn btn-primary" style={{ padding: '3px 8px', fontSize: 11 }}>✓</button>
+            <button onClick={() => setEditing(false)} className="btn btn-ghost" style={{ padding: '3px 7px', fontSize: 11 }}>✕</button>
           </div>
         ) : (
           <button
             onClick={() => setEditing(true)}
-            style={{ background: 'transparent', border: '1px solid #374151', borderRadius: 4, padding: '2px 8px', cursor: 'pointer', color: device.room ? '#a78bfa' : '#6b7280', fontSize: 12 }}
+            className="btn btn-ghost"
+            style={{ fontSize: 11, padding: '3px 10px', width: '100%', justifyContent: 'center' }}
           >
-            {device.room ? `📍 ${device.room}` : '+ Room'}
+            {device.room ? `📍 ${device.room}` : '+ Assign Room'}
           </button>
         )}
       </div>
@@ -106,33 +134,52 @@ export function HomeInspector() {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
   const [lastScan, setLastScan] = useState<string | null>(null);
   const [roomFilter, setRoomFilter] = useState<string>('all');
 
   const submitAndPoll = useCallback(async (jobType: string, payload: Record<string, unknown> = {}) => {
     const result = await serverApi.jobs.submit({ engineId: 'home-inspector', jobType, payload });
     const jobId = result.jobId;
-    const deadline = Date.now() + 120000;
+    const deadline = Date.now() + 120_000;
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 2000));
       const status = await serverApi.jobs.get(jobId);
-      if (status.status === 'completed') {
-        return status.resultRef ? JSON.parse(status.resultRef as string) : {};
-      }
+      if (status.status === 'completed') return status.resultRef ? JSON.parse(status.resultRef as string) : {};
       if (status.status === 'failed' || status.status === 'cancelled') {
         throw new Error(status.errorMessage ?? `Job ${status.status}`);
       }
     }
-    throw new Error('Scan timed out');
+    throw new Error('Scan timed out after 2 minutes');
+  }, []);
+
+  // Check if home-inspector engine is online
+  const checkOnline = useCallback(async () => {
+    try {
+      const engine = await serverApi.engines.get('home-inspector');
+      if (engine.operationalStatus !== 'online') {
+        setOffline(true);
+        return false;
+      }
+      setOffline(false);
+      return true;
+    } catch {
+      setOffline(true);
+      return false;
+    }
   }, []);
 
   const runScan = useCallback(async () => {
     setScanning(true);
     setError(null);
     try {
-      const data = await submitAndPoll('network.discover') as { devices: Device[]; gateway?: string; subnet?: string };
+      const isOnline = await checkOnline();
+      if (!isOnline) { setScanning(false); return; }
+
+      const data = await submitAndPoll('network.discover') as { devices?: Device[] };
       setDevices(data.devices ?? []);
       setLastScan(new Date().toLocaleTimeString());
+
       const ov = await submitAndPoll('network.overview') as Overview;
       setOverview(ov);
     } catch (err) {
@@ -140,125 +187,132 @@ export function HomeInspector() {
     } finally {
       setScanning(false);
     }
-  }, [submitAndPoll]);
+  }, [submitAndPoll, checkOnline]);
 
   const handleAssignRoom = useCallback(async (ip: string, room: string) => {
     try {
       await submitAndPoll('room.assign', { ip, room });
       setDevices((prev) => prev ? prev.map((d) => d.ip === ip ? { ...d, room: room || null } : d) : prev);
-      if (overview) {
-        setOverview((prev) => {
-          if (!prev) return prev;
-          const rooms = { ...prev.rooms };
-          if (room) rooms[ip] = room; else delete rooms[ip];
-          return { ...prev, rooms };
-        });
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [submitAndPoll, overview]);
-
-  useEffect(() => {
-    // Load overview on mount
-    submitAndPoll('network.overview').then((data) => setOverview(data as Overview)).catch(() => {});
   }, [submitAndPoll]);
 
-  const rooms = Array.from(new Set(devices?.filter((d) => d.room).map((d) => d.room as string) ?? []));
-  const filteredDevices = devices
-    ? roomFilter === 'all' ? devices
-      : roomFilter === 'unassigned' ? devices.filter((d) => !d.room)
-      : devices.filter((d) => d.room === roomFilter)
-    : null;
+  useEffect(() => {
+    checkOnline().then((ok) => {
+      if (!ok) return;
+      submitAndPoll('network.overview')
+        .then((data) => setOverview(data as Overview))
+        .catch(() => {});
+    });
+  }, [checkOnline, submitAndPoll]);
 
-  const infra = filteredDevices?.filter((d) => d.isInfrastructure) ?? [];
-  const others = filteredDevices?.filter((d) => !d.isInfrastructure) ?? [];
+  const rooms = Array.from(new Set(devices?.filter((d) => d.room).map((d) => d.room as string) ?? []));
+  const filtered = !devices ? null
+    : roomFilter === 'all' ? devices
+    : roomFilter === 'unassigned' ? devices.filter((d) => !d.room)
+    : devices.filter((d) => d.room === roomFilter);
+
+  const infra = filtered?.filter((d) => d.isInfrastructure) ?? [];
+  const others = filtered?.filter((d) => !d.isInfrastructure) ?? [];
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 960 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24 }}>
+    <div style={{ padding: '24px 28px', maxWidth: 980 }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: '#f9fafb', marginBottom: 4 }}>HOME NETWORK</h1>
-          <p style={{ color: '#6b7280', fontSize: 13, margin: 0 }}>
-            {overview?.gateway ? `Gateway: ${overview.gateway}` : 'Local network discovery'}
-            {lastScan && <span style={{ marginLeft: 12, color: '#4b5563' }}>Last scan: {lastScan}</span>}
+          <h1 style={{ fontSize: 19, fontWeight: 700, color: 'var(--text)', marginBottom: 4, letterSpacing: '-0.01em' }}>Home Network</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+            {overview?.gateway ? `Gateway: ${overview.gateway}` : 'LAN device discovery and monitoring'}
+            {lastScan && <span style={{ marginLeft: 12, color: 'var(--text-dim)' }}>Last scan: {lastScan}</span>}
           </p>
         </div>
         <button
-          onClick={() => void runScan()}
-          disabled={scanning}
-          style={{
-            padding: '8px 20px', borderRadius: 6, border: 'none',
-            background: scanning ? '#1e3a5f' : '#1d4ed8',
-            color: '#fff', fontSize: 13, cursor: scanning ? 'not-allowed' : 'pointer',
-            display: 'flex', alignItems: 'center', gap: 8,
-          }}
+          onClick={() => { void runScan(); }}
+          disabled={scanning || offline}
+          className="btn btn-primary"
         >
-          {scanning ? (
-            <><span style={{ display: 'inline-block', animation: 'spin 1s linear infinite' }}>⟳</span> Scanning...</>
-          ) : (
-            '⟳ Scan Network'
-          )}
+          <span className={scanning ? 'spin' : ''}>⟳</span>
+          {scanning ? 'Scanning…' : 'Scan Network'}
         </button>
       </div>
 
-      {/* Stats row */}
-      {overview && (
-        <div style={{ display: 'flex', gap: 12, marginBottom: 24, flexWrap: 'wrap' }}>
-          {overview.interfaces?.map((iface) => (
-            <div key={iface.name} style={{ background: '#0f172a', borderRadius: 6, padding: '8px 14px', fontSize: 12 }}>
-              <div style={{ color: '#6b7280', marginBottom: 2 }}>{iface.name}</div>
-              <div style={{ color: '#60a5fa', fontFamily: 'monospace' }}>{iface.address}</div>
-              <div style={{ color: '#374151', fontSize: 11 }}>{iface.subnet}</div>
+      {/* Offline warning */}
+      {offline && (
+        <div className="alert warn" style={{ marginBottom: 20 }}>
+          <span>⚠</span>
+          <div>
+            <div style={{ fontWeight: 600, marginBottom: 2 }}>HOME INSPECTOR is offline</div>
+            <div style={{ fontSize: 11, opacity: 0.8 }}>
+              Start the service in a new terminal:&nbsp;
+              <code style={{ background: 'rgba(0,0,0,0.3)', padding: '1px 6px', borderRadius: 3, fontFamily: 'monospace', fontSize: 11 }}>
+                cd C:\nexus\nexus-home-inspector &amp;&amp; node dist/http-server.js
+              </code>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error */}
+      {error && !offline && (
+        <div className="alert error">
+          <span>✕</span>
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Network interfaces */}
+      {overview?.interfaces && overview.interfaces.length > 0 && (
+        <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
+          {overview.interfaces.map((iface) => (
+            <div key={iface.name} className="card" style={{ padding: '10px 14px', fontSize: 12 }}>
+              <div style={{ color: 'var(--text-muted)', marginBottom: 3, fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{iface.name}</div>
+              <div style={{ color: 'var(--accent)', fontFamily: 'monospace' }}>{iface.address}</div>
+              <div style={{ color: 'var(--text-dim)', fontSize: 11, marginTop: 1 }}>{iface.subnet}</div>
             </div>
           ))}
           {devices && (
-            <div style={{ background: '#0f172a', borderRadius: 6, padding: '8px 14px', fontSize: 12 }}>
-              <div style={{ color: '#6b7280', marginBottom: 2 }}>Devices Found</div>
-              <div style={{ color: '#4ade80', fontSize: 18, fontWeight: 700 }}>{devices.length}</div>
-            </div>
-          )}
-          {devices && Object.keys(overview.rooms ?? {}).length > 0 && (
-            <div style={{ background: '#0f172a', borderRadius: 6, padding: '8px 14px', fontSize: 12 }}>
-              <div style={{ color: '#6b7280', marginBottom: 2 }}>Rooms Assigned</div>
-              <div style={{ color: '#a78bfa', fontSize: 18, fontWeight: 700 }}>{Object.keys(overview.rooms).length}</div>
+            <div className="card" style={{ padding: '10px 14px', fontSize: 12 }}>
+              <div style={{ color: 'var(--text-muted)', marginBottom: 3, fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Devices</div>
+              <div style={{ color: 'var(--ok)', fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{devices.length}</div>
             </div>
           )}
         </div>
       )}
 
-      {error && (
-        <div style={{ background: '#450a0a', border: '1px solid #7f1d1d', borderRadius: 6, padding: '10px 14px', marginBottom: 20, color: '#fca5a5', fontSize: 13 }}>
-          {error}
-        </div>
-      )}
-
-      {!devices && !scanning && (
-        <div style={{ background: '#0f172a', borderRadius: 8, padding: '32px', textAlign: 'center', color: '#4b5563' }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>🏠</div>
-          <div style={{ fontSize: 15, color: '#6b7280', marginBottom: 8 }}>No scan results yet</div>
-          <div style={{ fontSize: 13 }}>Click "Scan Network" to discover devices on your home network</div>
+      {/* Empty / scanning states */}
+      {!devices && !scanning && !offline && (
+        <div className="empty-state">
+          <div className="empty-state-icon">🏠</div>
+          <div className="empty-state-title">No scan results yet</div>
+          <div className="empty-state-desc">Click "Scan Network" to discover devices on your home network. The first scan may take up to 60 seconds.</div>
         </div>
       )}
 
       {scanning && !devices && (
-        <div style={{ background: '#0f172a', borderRadius: 8, padding: '32px', textAlign: 'center', color: '#6b7280' }}>
-          <div style={{ fontSize: 13 }}>Scanning network... this may take up to 60 seconds</div>
+        <div className="empty-state">
+          <div className="empty-state-icon" style={{ opacity: 1 }}>
+            <span className="spin">⟳</span>
+          </div>
+          <div className="empty-state-title">Scanning…</div>
+          <div className="empty-state-desc">Discovering devices via ARP and ping sweep. This may take up to 60 seconds.</div>
         </div>
       )}
 
+      {/* Results */}
       {devices && (
         <>
           {/* Room filter */}
           <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
-            {(['all', 'unassigned', ...rooms] as string[]).map((r) => (
+            {(['all', 'unassigned', ...rooms]).map((r) => (
               <button
                 key={r}
                 onClick={() => setRoomFilter(r)}
                 style={{
-                  padding: '4px 12px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 12,
-                  background: roomFilter === r ? '#1d4ed8' : '#1f2937',
-                  color: roomFilter === r ? '#fff' : '#9ca3af',
+                  padding: '4px 12px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 600,
+                  background: roomFilter === r ? 'var(--accent)' : 'var(--surface2)',
+                  color: roomFilter === r ? '#07090f' : 'var(--text-muted)',
+                  transition: 'background 0.12s, color 0.12s',
                 }}
               >
                 {r === 'all' ? `All (${devices.length})` : r === 'unassigned' ? `Unassigned (${devices.filter((d) => !d.room).length})` : r}
@@ -266,28 +320,33 @@ export function HomeInspector() {
             ))}
           </div>
 
-          {/* Infrastructure */}
           {infra.length > 0 && (
             <section style={{ marginBottom: 20 }}>
-              <h2 style={{ fontSize: 13, fontWeight: 600, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Infrastructure ({infra.length})
-              </h2>
-              <div style={{ display: 'grid', gap: 6 }}>
-                {infra.map((d) => <DeviceRow key={d.ip} device={d} onAssignRoom={(ip, room) => { void handleAssignRoom(ip, room); }} />)}
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>
+                Infrastructure · {infra.length}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {infra.map((d) => <DeviceCard key={d.ip} device={d} onAssignRoom={(ip, room) => { void handleAssignRoom(ip, room); }} />)}
               </div>
             </section>
           )}
 
-          {/* Other devices */}
           {others.length > 0 && (
             <section>
-              <h2 style={{ fontSize: 13, fontWeight: 600, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Devices ({others.length})
-              </h2>
-              <div style={{ display: 'grid', gap: 6 }}>
-                {others.map((d) => <DeviceRow key={d.ip} device={d} onAssignRoom={(ip, room) => { void handleAssignRoom(ip, room); }} />)}
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>
+                Devices · {others.length}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {others.map((d) => <DeviceCard key={d.ip} device={d} onAssignRoom={(ip, room) => { void handleAssignRoom(ip, room); }} />)}
               </div>
             </section>
+          )}
+
+          {filtered && filtered.length === 0 && (
+            <div className="empty-state">
+              <div className="empty-state-icon">📂</div>
+              <div className="empty-state-title">No devices in this filter</div>
+            </div>
           )}
         </>
       )}

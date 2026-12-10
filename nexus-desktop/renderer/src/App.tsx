@@ -131,8 +131,9 @@ function MainLayout() {
       {/* Desktop sidebar */}
       <aside className="sidebar">
         <div className="sidebar-logo">
+          <div className="logo-icon">NX</div>
           <span className="logo-text">NEXUS</span>
-          <span className="logo-version">v0.1.0</span>
+          <span className="logo-version">0.1</span>
         </div>
 
         <nav className="sidebar-nav">

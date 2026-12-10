@@ -65,12 +65,28 @@ export abstract class BaseEngineAdapter {
   async checkHealth(): Promise<AdapterHealthResult> {
     const start = Date.now();
     try {
-      const data = await this.request<{ status: string; version?: string }>(
-        'GET', '/health', undefined, 5_000
-      );
+      // Use raw fetch so we can handle 503 (engine running but degraded) gracefully
+      const response = await fetch(`${this.baseUrl}/health`, {
+        headers: {
+          Authorization: `Bearer ${this.secret}`,
+          'Content-Type': 'application/json',
+        },
+        signal: AbortSignal.timeout(5_000),
+      });
       const latencyMs = Date.now() - start;
-      const status = data.status === 'ok' ? 'online' : data.status === 'degraded' ? 'degraded' : 'offline';
-      return { status, latencyMs, version: data.version ?? null, error: null };
+      // 200 or 503 — both may carry a valid JSON body with a status field
+      if (response.ok || response.status === 503) {
+        const data = await response.json() as { status?: string; version?: string };
+        const s = data.status ?? 'unknown';
+        const status: AdapterHealthResult['status'] =
+          s === 'ok' ? 'online' :
+          s === 'degraded' || s === 'down' ? 'degraded' :
+          'offline';
+        return { status, latencyMs, version: data.version ?? null, error: s === 'ok' ? null : `Engine reports: ${s}` };
+      }
+      // Any other non-2xx (401, 500, etc.)
+      const text = await response.text().catch(() => '');
+      return { status: 'offline', latencyMs, version: null, error: `HTTP ${response.status}: ${text.slice(0, 120)}` };
     } catch (err) {
       return {
         status: 'offline',
