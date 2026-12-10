@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { requireAuth } from '../../auth/middleware.js';
-import { eventBus } from '../../events/bus.js';
-import { getAdapter } from '../../engines/adapter-registry.js';
+import { requireAuth } from '../../auth/middleware';
+import { eventBus } from '../../events/bus';
+import { getAdapter } from '../../engines/adapter-registry';
 import type { NexusEventType } from '@nexus/shared';
 
 const SENSING_ENGINE_ID = 'nexus-sensing';
