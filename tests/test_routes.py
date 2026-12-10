@@ -402,3 +402,62 @@ def test_token_never_in_error_responses(client):
             headers={"Authorization": f"Bearer {token}"},
         )
     assert token not in r.text
+
+
+# ── Studio Proxy (/health, /jobs native paths via NEXUS) ──────────────────────
+
+def test_studio_proxy_health(client, auth_headers, sample_health):
+    """NEXUS /health (no auth) returns NEXUS status — takes priority over Studio proxy."""
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+    assert "engines_registered" in r.json()
+
+
+def test_studio_proxy_list_jobs(client, auth_headers, sample_jobs):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.get("/jobs").mock(return_value=httpx.Response(200, json=sample_jobs))
+        r = client.get("/jobs", headers=auth_headers)
+    assert r.status_code == 200
+    assert "items" in r.json()
+
+
+def test_studio_proxy_list_jobs_no_auth(client):
+    r = client.get("/jobs")
+    assert r.status_code == 401
+
+
+def test_studio_proxy_submit_job(client, auth_headers, sample_submit_response):
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/jobs").mock(return_value=httpx.Response(202, json=sample_submit_response))
+        r = client.post(
+            "/jobs",
+            json={"url": "https://www.youtube.com/watch?v=test", "channel": "hebrew_tiktok"},
+            headers=auth_headers,
+        )
+    assert r.status_code == 202
+    assert r.json()["item_id"] == "new456"
+
+
+def test_studio_proxy_discovery_search(client, auth_headers):
+    discovery_response = {"results": [{"id": "yt_x", "score": 90}], "total": 1}
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.post("/api/v1/discovery/search").mock(
+            return_value=httpx.Response(200, json=discovery_response)
+        )
+        r = client.post(
+            "/api/v1/discovery/search",
+            json={"query": "test", "providers": ["youtube"]},
+            headers=auth_headers,
+        )
+    assert r.status_code == 200
+    assert r.json()["total"] == 1
+
+
+def test_studio_proxy_leonidas_offline(client, auth_headers):
+    """Studio proxy returns 503 when LEONIDAS is offline."""
+    with respx.mock(base_url=LEONIDAS_URL) as mock:
+        mock.get("/jobs").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.get("/jobs", headers=auth_headers)
+    assert r.status_code == 503
+    assert "test-token-nexus" not in r.text

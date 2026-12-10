@@ -243,6 +243,15 @@ class LeonidasClient:
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             raise LeonidasUnavailableError(type(exc).__name__) from exc
 
+    async def _proxy_delete(self, path: str) -> dict:
+        """Generic DELETE proxy for cache-flush and similar operations."""
+        client = self._require_client()
+        try:
+            r = await client.delete(path)
+            return self._handle_response(r)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise LeonidasUnavailableError(type(exc).__name__) from exc
+
 
 # ── Async context manager helper for FastAPI dependency injection ────────────
 

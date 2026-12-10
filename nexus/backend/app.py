@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 
 from nexus.backend.routes import engines as engines_router
 from nexus.backend.routes import jobs as jobs_router
+from nexus.backend.routes import studio_proxy as studio_proxy_router
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +96,7 @@ def create_app() -> FastAPI:
             "https://leonidas-studio-755ef.web.app",
             "https://leonidas-studio-755ef.firebaseapp.com",
         ],
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=True,
     )
@@ -123,6 +124,9 @@ def create_app() -> FastAPI:
             "engines_registered": len(engines),
             "engines": engines,
         }
+
+    # Studio-native proxy: registered AFTER /health so NEXUS /health takes priority
+    app.include_router(studio_proxy_router.router)
 
     return app
 
