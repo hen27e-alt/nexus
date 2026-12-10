@@ -33,6 +33,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate Prisma client
+        run: pnpm --filter @nexus/server db:generate
+
+      - name: Build shared workspace package
+        run: pnpm --filter @nexus/shared build
+
       - name: Typecheck all workspaces
         run: pnpm -r --if-present typecheck
 
