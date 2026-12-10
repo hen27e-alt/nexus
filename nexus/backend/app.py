@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import pathlib
 from contextlib import asynccontextmanager
 
@@ -20,10 +21,11 @@ logger = logging.getLogger(__name__)
 _PROBE_INTERVAL_SECS = 60
 
 # Studio HTML is co-located in the LEONIDAS repo
-_STUDIO_PATH = (
-    pathlib.Path(__file__).parent.parent.parent / "leonidas" /
-    "src" / "leonidas" / "static" / "studio.html"
-)
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+_DEFAULT_STUDIO_PATH = _REPO_ROOT.parent / "leonidas" / "src" / "leonidas" / "static" / "studio.html"
+_STUDIO_PATH = pathlib.Path(
+    os.environ.get("NEXUS_STUDIO_PATH", str(_DEFAULT_STUDIO_PATH))
+).expanduser().resolve()
 
 
 async def _health_probe_loop() -> None:
