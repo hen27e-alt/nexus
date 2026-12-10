@@ -331,3 +331,33 @@ When NEXUS SERVER adds a new required capability:
 
 NEXUS SERVER sends `X-Nexus-API-Version` in every request.
 Adapters that don't recognize the version should still respond to known endpoints.
+
+
+## 8. ZOULA Engine (registered)
+
+ZOULA is registered under engine ID `zoula` and remains an independent repository/runtime/database.
+
+Default local API base URL:
+```
+http://127.0.0.1:4100
+```
+
+Configure the same independently generated secret in:
+- NEXUS SERVER: `NEXUS_ENGINE_SECRET_ZOULA`
+- ZULA API: `NEXUS_ENGINE_SECRET_ZOULA`
+
+ZOULA implements Engine Adapter API version `1.0`:
+- `GET /health`
+- `GET /capabilities`
+- `POST /jobs`
+- `GET /jobs/{id}`
+- `GET /jobs/{id}/result`
+- `DELETE /jobs/{id}` (queued jobs only)
+
+Supported creative job types:
+- `creative.story`
+- `creative.scene`
+- `creative.character`
+- `creative.dialogue`
+
+The registry entry is deliberately seeded as `planned` / `unconfigured`. Activate it only after ZULA is running, the shared secret is configured, and the live health + capability + submit/status/result round-trip succeeds. Provider keys are configured inside ZULA and are never sent to NEXUS.
