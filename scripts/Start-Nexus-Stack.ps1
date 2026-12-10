@@ -76,6 +76,8 @@ try {
 Start-Process "http://127.0.0.1:7700/studio"
 Write-Host ""
 Write-Host "Studio:   http://127.0.0.1:7700/studio" -ForegroundColor Green
+Write-Host "Studio API token (paste once in Settings): $Token" -ForegroundColor Yellow
+try { Set-Clipboard -Value $Token; Write-Host "Token copied to clipboard." -ForegroundColor Yellow } catch {}
 Write-Host "NEXUS:    http://127.0.0.1:7700/health"
 Write-Host "LEONIDAS: http://127.0.0.1:8700/health"
 Write-Host "Logs:     $Root"
