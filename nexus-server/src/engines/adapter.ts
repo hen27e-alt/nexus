@@ -71,7 +71,7 @@ export abstract class BaseEngineAdapter {
           Authorization: `Bearer ${this.secret}`,
           'Content-Type': 'application/json',
         },
-        signal: AbortSignal.timeout(5_000),
+        signal: AbortSignal.timeout(20_000), // 20s — some engines run slow health checks
       });
       const latencyMs = Date.now() - start;
       // 200 or 503 — both may carry a valid JSON body with a status field
@@ -88,9 +88,14 @@ export abstract class BaseEngineAdapter {
       const text = await response.text().catch(() => '');
       return { status: 'offline', latencyMs, version: null, error: `HTTP ${response.status}: ${text.slice(0, 120)}` };
     } catch (err) {
+      const latencyMs = Date.now() - start;
+      // Timeout: engine is reachable but slow — report as degraded, not offline
+      if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        return { status: 'degraded', latencyMs, version: null, error: `Health check timed out after ${latencyMs}ms` };
+      }
       return {
         status: 'offline',
-        latencyMs: Date.now() - start,
+        latencyMs,
         version: null,
         error: err instanceof Error ? err.message : String(err),
       };
