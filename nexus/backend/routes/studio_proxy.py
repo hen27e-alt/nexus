@@ -1,13 +1,17 @@
-"""Same-origin Studio API facade.
+"""Authenticated same-origin Studio API facade.
 
-The Studio UI talks only to NEXUS (port 7700). NEXUS forwards these
-compatibility routes to LEONIDAS (port 8700) using its server-side Bearer token.
+The browser talks only to NEXUS. NEXUS forwards requests to LEONIDAS using
+its server-side service credential; browser credentials are never forwarded.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+import threading
+import time
+from collections import defaultdict, deque
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from nexus.backend.clients.leonidas import (
     LeonidasAuthError,
@@ -19,10 +23,37 @@ from nexus.backend.config import get_settings
 router = APIRouter(tags=["studio-proxy"])
 _bearer = HTTPBearer(auto_error=True)
 
+# Per-process abuse guard for costly external discovery calls. Deployments with
+# multiple workers should additionally enforce limits at the reverse proxy.
+_DISCOVERY_LIMIT = 20
+_DISCOVERY_WINDOW_SECONDS = 60
+_discovery_hits: dict[str, deque[float]] = defaultdict(deque)
+_discovery_lock = threading.Lock()
+
 
 def _verify_token(creds: HTTPAuthorizationCredentials = Depends(_bearer)) -> None:
-    if creds.credentials != get_settings().nexus_auth_token:
+    expected = get_settings().nexus_auth_token
+    supplied = creds.credentials
+    # Constant-time comparison avoids leaking token-prefix information.
+    import hmac
+    if not hmac.compare_digest(supplied, expected):
         raise HTTPException(status_code=401, detail="Invalid NEXUS_AUTH_TOKEN.")
+
+
+def _limit_discovery(request: Request) -> None:
+    host = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    with _discovery_lock:
+        hits = _discovery_hits[host]
+        while hits and now - hits[0] >= _DISCOVERY_WINDOW_SECONDS:
+            hits.popleft()
+        if len(hits) >= _DISCOVERY_LIMIT:
+            raise HTTPException(
+                status_code=429,
+                detail="Discovery rate limit exceeded. Try again shortly.",
+                headers={"Retry-After": str(_DISCOVERY_WINDOW_SECONDS)},
+            )
+        hits.append(now)
 
 
 def _translate(exc: Exception) -> None:
@@ -34,26 +65,26 @@ def _translate(exc: Exception) -> None:
 
 
 class SubmitJobRequest(BaseModel):
-    url: str
-    channel: str
-    media_type: str = "music"
+    url: str = Field(min_length=8, max_length=2048)
+    channel: str = Field(min_length=1, max_length=64)
+    media_type: str = Field(default="music", min_length=1, max_length=32)
     async_mode: bool = Field(True, alias="async")
     model_config = {"populate_by_name": True}
 
 
 class CaptionRequest(BaseModel):
-    caption: str
+    caption: str = Field(max_length=5000)
 
 
 class RejectRequest(BaseModel):
-    reason: str = ""
+    reason: str = Field(default="", max_length=2000)
 
 
-@router.get("/jobs")
+@router.get("/jobs", dependencies=[Depends(_verify_token)])
 async def list_jobs(
-    channel: str | None = Query(None),
-    status: str | None = Query(None),
-    limit: int = Query(20, ge=1, le=200),
+    channel: str | None = Query(None, max_length=64),
+    status: str | None = Query(None, max_length=32),
+    limit: int = Query(20, ge=1, le=100),
 ):
     async with get_leonidas_client() as client:
         try:
@@ -62,8 +93,8 @@ async def list_jobs(
             _translate(exc)
 
 
-@router.get("/jobs/{item_id}")
-async def get_job(item_id: str):
+@router.get("/jobs/{item_id}", dependencies=[Depends(_verify_token)])
+async def get_job(item_id: str = Field(min_length=1, max_length=128)):
     async with get_leonidas_client() as client:
         try:
             return await client.get_job(item_id)
@@ -116,7 +147,10 @@ async def rerender_job(item_id: str):
             _translate(exc)
 
 
-@router.post("/api/v1/discovery/search")
+@router.post(
+    "/api/v1/discovery/search",
+    dependencies=[Depends(_verify_token), Depends(_limit_discovery)],
+)
 async def discovery_search(body: dict):
     async with get_leonidas_client() as client:
         try:
