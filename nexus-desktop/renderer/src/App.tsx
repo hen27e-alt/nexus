@@ -91,7 +91,7 @@ function MainLayout() {
         setConnected(s.connected);
         setVersion(s.version);
       });
-      const unsub1 = api.server.onServerStatus((s: { connected: boolean; version: string | null }) => {
+      const unsub1 = api.events.onServerStatus((s: { connected: boolean; version: string | null }) => {
         setConnected(s.connected);
         setVersion(s.version);
       });
