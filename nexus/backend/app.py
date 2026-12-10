@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 
 from nexus.backend.routes import engines as engines_router
 from nexus.backend.routes import jobs as jobs_router
+from nexus.backend.routes import orchestration as orchestration_router
 from nexus.backend.routes import studio_proxy as studio_proxy_router
 
 logger = logging.getLogger(__name__)
@@ -82,8 +83,8 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(
         title="NEXUS Backend",
-        description="Central orchestration layer for LEONIDAS production engine.",
-        version="0.1.0",
+        description="Central orchestration layer for independent production platforms.",
+        version="0.2.0",
         lifespan=lifespan,
     )
 
@@ -98,13 +99,14 @@ def create_app() -> FastAPI:
             "https://leonidas-studio-755ef.web.app",
             "https://leonidas-studio-755ef.firebaseapp.com",
         ],
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS", "PATCH"],
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=True,
     )
 
     app.include_router(engines_router.router)
     app.include_router(jobs_router.router)
+    app.include_router(orchestration_router.router)
     app.include_router(studio_proxy_router.router)
 
     # ── Studio UI served from NEXUS at /studio ───────────────────────────────
@@ -115,7 +117,7 @@ def create_app() -> FastAPI:
 
     @app.get("/", include_in_schema=False)
     async def root():
-        return {"service": "NEXUS Backend", "version": "0.1.0", "status": "ok"}
+        return {"service": "NEXUS Backend", "version": "0.2.0", "status": "ok"}
 
     @app.get("/health", tags=["system"])
     async def health():
