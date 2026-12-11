@@ -45,11 +45,25 @@ function MainLayout() {
   const [onlineEngineCount, setOnlineEngineCount] = useState(0);
   const [activeJobCount, setActiveJobCount] = useState(0);
 
+  const hasIPC = typeof window !== 'undefined' && 'nexusAPI' in window;
+
   useEffect(() => {
-    window.nexusAPI.server.getStatus().then(setServerStatus);
-    const unsub = window.nexusAPI.events.onServerStatus(setServerStatus);
-    return unsub;
-  }, []);
+    const checkServer = () =>
+      fetch('/api/v1/health', { credentials: 'include' })
+        .then((r) => r.json())
+        .then((d: any) => setServerStatus({ connected: true, version: d.version ?? null, uptime_sec: d.uptime_sec ?? null }))
+        .catch(() => setServerStatus({ connected: false, version: null, uptime_sec: null }));
+
+    if (hasIPC) {
+      (window as any).nexusAPI.server.getStatus().then(setServerStatus).catch(() => {});
+      const unsub = (window as any).nexusAPI.events.onServerStatus(setServerStatus);
+      return unsub;
+    } else {
+      checkServer();
+      const id = setInterval(checkServer, 15_000);
+      return () => clearInterval(id);
+    }
+  }, [hasIPC]);
 
   useEffect(() => {
     if (!serverStatus.connected) return;
@@ -64,12 +78,13 @@ function MainLayout() {
   }, [serverStatus.connected]);
 
   useEffect(() => {
-    const unsub = window.nexusAPI.events.onJobUpdate((event: NexusEvent) => {
+    if (!hasIPC) return;
+    const unsub = (window as any).nexusAPI.events.onJobUpdate((event: NexusEvent) => {
       if (event.type === 'job.created') setActiveJobCount((n) => n + 1);
       if (event.type === 'job.completed' || event.type === 'job.failed') setActiveJobCount((n) => Math.max(0, n - 1));
     });
     return unsub;
-  }, []);
+  }, [hasIPC]);
 
   const nav: Array<{ id: Page; label: string; icon: string; count?: number }> = [
     { id: 'home' as const, label: t.home, icon: '◫' },
