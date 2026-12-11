@@ -75,3 +75,52 @@ export function Settings() {
     </div>
   );
 }
+
+export function EngineIntegrations() {
+  const { preferences } = usePreferences();
+  const he = preferences.language === 'he';
+
+  const engines = [
+    { id: 'leonidas', name: 'LEONIDAS', port: 8700, envKey: 'NEXUS_ENGINE_SECRET_LEONIDAS', urlKey: 'NEXUS_LEONIDAS_URL', desc: he ? 'מנוע מדיה ראשי — Python/FastAPI' : 'Primary media engine — Python/FastAPI' },
+    { id: 'zoula', name: 'ZOULA', port: 4100, envKey: 'NEXUS_ENGINE_SECRET_ZOULA', urlKey: 'NEXUS_ZOULA_URL', desc: he ? 'סטודיו הפקה יצירתי — Fastify' : 'Creative production studio — Fastify' },
+    { id: 'home-inspector', name: 'HOME INSPECTOR', port: 8800, envKey: 'NEXUS_ENGINE_SECRET_HOME_INSPECTOR', urlKey: 'NEXUS_HOME_INSPECTOR_URL', desc: he ? 'סריקת רשת ביתית — Node.js' : 'Home network scanner — Node.js' },
+  ];
+
+  return (
+    <div className="page-shell settings-page">
+      <header className="page-heading">
+        <div>
+          <div className="eyebrow">NEXUS / SETTINGS</div>
+          <h1>{he ? 'ניהול חיבורים' : 'Integration Manager'}</h1>
+          <p>{he ? 'הגדרת כתובות ומפתחות לכל מנוע. הערכים מוגדרים בקובץ .env של NEXUS Server.' : 'Configure URLs and tokens for each engine. Values are set in NEXUS Server .env file.'}</p>
+        </div>
+      </header>
+
+      {engines.map((e) => (
+        <section key={e.id} className="settings-section">
+          <div className="settings-section-heading">
+            <span className="section-index" style={{ fontFamily: 'monospace', fontSize: 11 }}>{e.id}</span>
+            <div><h2>{e.name}</h2><p>{e.desc}</p></div>
+          </div>
+          <div className="settings-row">
+            <div><strong>{he ? 'כתובת ברירת מחדל' : 'Default URL'}</strong><span style={{ fontFamily: 'monospace', fontSize: 11 }}>http://127.0.0.1:{e.port}</span></div>
+            <code style={{ fontSize: 11, color: '#56d8e8', background: '#0d1117', padding: '4px 8px', borderRadius: 4 }}>{e.urlKey}</code>
+          </div>
+          <div className="settings-row">
+            <div><strong>{he ? 'מפתח אימות' : 'Auth token'}</strong><span>{he ? 'הגדר בקובץ nexus-server/.env' : 'Set in nexus-server/.env file'}</span></div>
+            <code style={{ fontSize: 11, color: '#56d8e8', background: '#0d1117', padding: '4px 8px', borderRadius: 4 }}>{e.envKey}</code>
+          </div>
+        </section>
+      ))}
+
+      <div className="settings-note">
+        <span className="note-mark">i</span>
+        <span>
+          {he
+            ? 'לעולם אל תשמור מפתחות גישה בקוד המקור. הגדר אותם תמיד בקובץ .env שאינו עולה ל-Git.'
+            : 'Never commit API keys to source code. Always configure them in .env which is gitignored.'}
+        </span>
+      </div>
+    </div>
+  );
+}

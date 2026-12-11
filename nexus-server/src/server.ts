@@ -11,6 +11,8 @@ import { engineRoutes } from './routes/v1/engines';
 import { jobRoutes } from './routes/v1/jobs';
 import { nodeRoutes } from './routes/v1/nodes';
 import { channelRoutes } from './routes/v1/channels';
+import { statsRoutes } from './routes/v1/stats';
+import { backupService } from './services/backup';
 import { authPlugin } from './auth/middleware';
 import { remoteMcpGuard } from './auth/remote-mcp';
 import { startHealthScheduler, stopHealthScheduler } from './engines/health-scheduler';
@@ -53,6 +55,7 @@ export async function buildServer() {
   await app.register(jobRoutes, { prefix: '/api/v1' });
   await app.register(nodeRoutes, { prefix: '/api/v1' });
   await app.register(channelRoutes, { prefix: '/api/v1' });
+  await app.register(statsRoutes, { prefix: '/api/v1' });
 
   // WebSocket events endpoint
   await app.register(async (wsApp) => {
@@ -101,6 +104,7 @@ async function main() {
     await app.listen({ port: config.port, host: config.host });
     app.log.info(`NEXUS SERVER listening on ${config.host}:${config.port}`);
     startHealthScheduler();
+    backupService.start();
   } catch (err) {
     app.log.error(err);
     process.exit(1);
@@ -109,6 +113,7 @@ async function main() {
   const shutdown = async (signal: string) => {
     app.log.info(`Received ${signal} — shutting down`);
     stopHealthScheduler();
+    backupService.stop();
     await app.close();
     process.exit(0);
   };

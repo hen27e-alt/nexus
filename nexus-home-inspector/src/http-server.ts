@@ -350,8 +350,55 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { engineJobId: jobMatch[1], status: 'cancelled' });
   }
 
+  // POST /wake — Wake-on-LAN
+  if (req.method === 'POST' && path2 === '/wake') {
+    const payload = JSON.parse(await readBody(req)) as Record<string, unknown>;
+    const mac = (payload.mac as string | undefined)?.trim();
+    if (!mac || !/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(mac)) {
+      return sendJson(res, 400, { error: 'Invalid MAC address' });
+    }
+    try {
+      await sendWoL(mac);
+      return sendJson(res, 200, { ok: true, mac, message: `Magic packet sent to ${mac}` });
+    } catch (err: any) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // POST /ping — single ping check
+  if (req.method === 'POST' && path2 === '/ping') {
+    const payload = JSON.parse(await readBody(req)) as Record<string, unknown>;
+    const ip = (payload.ip as string | undefined)?.trim();
+    if (!ip) return sendJson(res, 400, { error: 'ip required' });
+    const { exec } = await import('child_process');
+    const alive = await new Promise<boolean>((resolve) => {
+      exec(`ping -n 1 -w 500 ${ip}`, (err) => resolve(!err));
+    });
+    return sendJson(res, 200, { ip, alive });
+  }
+
   return sendJson(res, 404, { error: `No route: ${req.method} ${path2}` });
 });
+
+async function sendWoL(mac: string): Promise<void> {
+  const { createSocket } = await import('dgram');
+  const hex = mac.replace(/[:-]/g, '');
+  const macBytes = Buffer.from(hex, 'hex');
+  const magic = Buffer.alloc(102);
+  magic.fill(0xff, 0, 6);
+  for (let i = 1; i <= 16; i++) macBytes.copy(magic, i * 6);
+  await new Promise<void>((resolve, reject) => {
+    const sock = createSocket('udp4');
+    sock.once('error', reject);
+    sock.bind(() => {
+      sock.setBroadcast(true);
+      sock.send(magic, 0, magic.length, 9, '255.255.255.255', (err) => {
+        sock.close();
+        if (err) reject(err); else resolve();
+      });
+    });
+  });
+}
 
 if (!BEARER_TOKEN) {
   console.error('[home-inspector] FATAL: NEXUS_ENGINE_SECRET_HOME_INSPECTOR is not set');

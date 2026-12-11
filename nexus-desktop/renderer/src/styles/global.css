@@ -304,3 +304,64 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .login-foot { margin-top:28px; color:var(--text-faint); text-align:center; font-size:9px; letter-spacing:.04em; }
 .login-foot span { padding:0 7px; color:var(--accent); }
 @media (prefers-color-scheme: light) { :root[data-theme="system"] { color-scheme:light; --bg:#f3f5f8; --surface:#fff; --surface-raised:#f8f9fb; --surface-hover:#edf0f4; --border:#dce1e8; --border-soft:#e8ebf0; --text:#171b24; --text-muted:#606b7a; --text-faint:#8791a0; } }
+
+/* ── Mobile bottom navigation ─────────────────────────────────────── */
+.mobile-nav {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  height: 60px;
+  background: #0d0f13;
+  border-top: 1px solid #20242c;
+  z-index: 100;
+  padding: 0 4px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.mobile-nav-items {
+  display: flex;
+  height: 100%;
+  align-items: stretch;
+}
+.mobile-nav-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 9px;
+  letter-spacing: .04em;
+  cursor: pointer;
+  border-radius: 10px;
+  margin: 4px 2px;
+  position: relative;
+  transition: color .15s, background .15s;
+}
+.mobile-nav-btn.active { color: var(--accent); background: var(--accent-dim); }
+.mobile-nav-btn-icon { font-size: 18px; line-height: 1; }
+.mobile-nav-badge {
+  position: absolute;
+  top: 4px; right: 50%;
+  transform: translateX(calc(50% + 8px));
+  min-width: 16px; height: 16px;
+  background: var(--accent);
+  color: #071014;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 4px;
+}
+
+@media (max-width: 600px) {
+  .sidebar { display: none !important; }
+  .mobile-nav { display: flex; }
+  .content { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .app { flex-direction: column; }
+  .page-shell { padding: 20px 16px 24px; }
+  .page-heading h1 { font-size: 20px; }
+  .stat-grid { grid-template-columns: repeat(2, 1fr) !important; }
+}

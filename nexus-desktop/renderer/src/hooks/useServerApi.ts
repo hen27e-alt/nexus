@@ -113,6 +113,14 @@ export const serverApi = {
     delete: (id: string) =>
       apiFetch<{ data: { ok: boolean } }>(`/channels/${id}`, { method: 'DELETE' }).then((r) => r.data),
   },
+  stats: {
+    overview: () =>
+      apiFetch<any>('/stats/overview').then((r) => r),
+    backups: () =>
+      apiFetch<{ data: Array<{ name: string; sizeBytes: number; createdAt: string }> }>('/stats/backups').then((r) => r.data),
+    triggerBackup: () =>
+      apiFetch<{ ok: boolean }>('/stats/backups', { method: 'POST' }),
+  },
 };
 
 export interface NodeInfo {

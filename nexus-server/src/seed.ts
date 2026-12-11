@@ -36,6 +36,21 @@ const ENGINES = [
     ]),
   },
   {
+    id: 'crm',
+    name: 'CRM',
+    description: 'ניהול לקוחות ומעקב אחר עסקאות — NEXUS CRM',
+    version: '1.0.0',
+    apiBaseUrl: '',
+    healthCheckPath: '/health',
+    integrationStatus: 'planned',
+    operationalStatus: 'unconfigured',
+    capabilities: JSON.stringify([
+      { id: 'crm.contacts', displayName: 'ניהול אנשי קשר', supported: true },
+      { id: 'crm.deals', displayName: 'מעקב עסקאות', supported: true },
+      { id: 'crm.tasks', displayName: 'משימות ופגישות', supported: true },
+    ]),
+  },
+  {
     id: 'alpha',
     name: 'ALPHA',
     description: 'Experimental engine — research and development',

@@ -7,11 +7,14 @@ import { Engines } from './pages/Engines';
 import { Jobs } from './pages/Jobs';
 import { Channels } from './pages/Channels';
 import { HomeInspector } from './pages/HomeInspector';
-import { Settings } from './pages/Settings';
+import { Settings, EngineIntegrations } from './pages/Settings';
+import { Stats } from './pages/Stats';
+import { LeonidasJobs } from './pages/LeonidasJobs';
 import { serverApi } from './hooks/useServerApi';
+import { notifyLocal } from './hooks/usePushNotifications';
 import { PreferencesProvider, usePreferences, copy, type LandingPage } from './preferences/Preferences';
 
-type Page = LandingPage | 'settings';
+type Page = LandingPage | 'settings' | 'stats' | 'leonidas' | 'integrations';
 
 export default function App() {
   return (
@@ -81,17 +84,27 @@ function MainLayout() {
     if (!hasIPC) return;
     const unsub = (window as any).nexusAPI.events.onJobUpdate((event: NexusEvent) => {
       if (event.type === 'job.created') setActiveJobCount((n) => n + 1);
-      if (event.type === 'job.completed' || event.type === 'job.failed') setActiveJobCount((n) => Math.max(0, n - 1));
+      if (event.type === 'job.completed') {
+        setActiveJobCount((n) => Math.max(0, n - 1));
+        notifyLocal('NEXUS', `משימה הושלמה ✓`);
+      }
+      if (event.type === 'job.failed') {
+        setActiveJobCount((n) => Math.max(0, n - 1));
+        notifyLocal('NEXUS — שגיאה', `משימה נכשלה`);
+      }
     });
     return unsub;
   }, [hasIPC]);
 
+  const he = preferences.language === 'he';
   const nav: Array<{ id: Page; label: string; icon: string; count?: number }> = [
     { id: 'home' as const, label: t.home, icon: '◫' },
     { id: 'engines' as const, label: t.engines, icon: '◇', count: onlineEngineCount },
     { id: 'jobs' as const, label: t.jobs, icon: '⌁', count: activeJobCount },
+    { id: 'leonidas' as const, label: he ? 'LEONIDAS' : 'LEONIDAS', icon: '↓' },
     { id: 'channels' as const, label: t.channels, icon: '▤' },
     { id: 'network' as const, label: t.network, icon: '⌘' },
+    { id: 'stats' as const, label: he ? 'סטטיסטיקות' : 'Stats', icon: '◈' },
   ];
 
   return (
@@ -114,6 +127,9 @@ function MainLayout() {
         </nav>
 
         <div className="sidebar-bottom">
+          <button onClick={() => setPage('integrations')} className={`nav-item ${page === 'integrations' ? 'active' : ''}`}>
+            <span className="nav-icon" aria-hidden="true">⚿</span><span>{he ? 'חיבורים' : 'Integrations'}</span>
+          </button>
           <button onClick={() => setPage('settings')} className={`nav-item ${page === 'settings' ? 'active' : ''}`}>
             <span className="nav-icon" aria-hidden="true">⚙</span><span>{t.settings}</span>
           </button>
@@ -134,8 +150,35 @@ function MainLayout() {
         {page === 'jobs' && <Jobs />}
         {page === 'channels' && <Channels />}
         {page === 'network' && <HomeInspector />}
+        {page === 'stats' && <Stats />}
+        {page === 'leonidas' && <LeonidasJobs />}
+        {page === 'integrations' && <EngineIntegrations />}
         {page === 'settings' && <Settings />}
       </main>
+
+      {/* Mobile bottom navigation */}
+      <nav className="mobile-nav">
+        <div className="mobile-nav-items">
+          {nav.map((item) => (
+            <button
+              key={item.id}
+              className={`mobile-nav-btn ${page === item.id ? 'active' : ''}`}
+              onClick={() => setPage(item.id)}
+            >
+              <span className="mobile-nav-btn-icon">{item.icon}</span>
+              <span>{item.label}</span>
+              {!!item.count && <span className="mobile-nav-badge">{item.count}</span>}
+            </button>
+          ))}
+          <button
+            className={`mobile-nav-btn ${page === 'settings' ? 'active' : ''}`}
+            onClick={() => setPage('settings')}
+          >
+            <span className="mobile-nav-btn-icon">⚙</span>
+            <span>{t.settings}</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
