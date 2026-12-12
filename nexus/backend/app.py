@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from nexus.backend.routes import engines as engines_router
 from nexus.backend.routes import jobs as jobs_router
 from nexus.backend.routes import orchestration as orchestration_router
+from nexus.backend.routes import platform_proxy as platform_proxy_router
 from nexus.backend.routes import studio_proxy as studio_proxy_router
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(engines_router.router)
     app.include_router(jobs_router.router)
     app.include_router(orchestration_router.router)
+    app.include_router(platform_proxy_router.router)
 
     # ── Studio UI served from NEXUS at /studio ───────────────────────────────
     if _STUDIO_PATH.exists():
