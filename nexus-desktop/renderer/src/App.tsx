@@ -11,11 +11,12 @@ import { Settings, EngineIntegrations } from './pages/Settings';
 import { Stats } from './pages/Stats';
 import { LeonidasJobs } from './pages/LeonidasJobs';
 import { VideoStudio } from './pages/VideoStudio';
+import { FilmStudio } from './pages/FilmStudio';
 import { serverApi } from './hooks/useServerApi';
 import { notifyLocal } from './hooks/usePushNotifications';
 import { PreferencesProvider, usePreferences, copy, type LandingPage } from './preferences/Preferences';
 
-type Page = LandingPage | 'settings' | 'stats' | 'leonidas' | 'integrations' | 'video';
+type Page = LandingPage | 'settings' | 'stats' | 'leonidas' | 'integrations' | 'video' | 'film';
 
 export default function App() {
   return (
@@ -106,7 +107,8 @@ function MainLayout() {
     { id: 'channels' as const, label: t.channels, icon: '▤' },
     { id: 'network' as const, label: t.network, icon: '⌘' },
     { id: 'stats' as const, label: he ? 'סטטיסטיקות' : 'Stats', icon: '◈' },
-    { id: 'video' as const, label: he ? 'אולפן' : 'Studio', icon: '🎬' },
+    { id: 'video' as const, label: he ? 'אולפן וידאו' : 'Video Studio', icon: '🎬' },
+    { id: 'film' as const, label: he ? 'סטודיו סרטים' : 'Film Studio', icon: '🎥' },
   ];
 
   return (
@@ -155,6 +157,7 @@ function MainLayout() {
         {page === 'stats' && <Stats />}
         {page === 'leonidas' && <LeonidasJobs />}
         {page === 'video' && <VideoStudio />}
+        {page === 'film' && <FilmStudio />}
         {page === 'integrations' && <EngineIntegrations />}
         {page === 'settings' && <Settings />}
       </main>
