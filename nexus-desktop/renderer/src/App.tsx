@@ -10,11 +10,12 @@ import { HomeInspector } from './pages/HomeInspector';
 import { Settings, EngineIntegrations } from './pages/Settings';
 import { Stats } from './pages/Stats';
 import { LeonidasJobs } from './pages/LeonidasJobs';
+import { VideoStudio } from './pages/VideoStudio';
 import { serverApi } from './hooks/useServerApi';
 import { notifyLocal } from './hooks/usePushNotifications';
 import { PreferencesProvider, usePreferences, copy, type LandingPage } from './preferences/Preferences';
 
-type Page = LandingPage | 'settings' | 'stats' | 'leonidas' | 'integrations';
+type Page = LandingPage | 'settings' | 'stats' | 'leonidas' | 'integrations' | 'video';
 
 export default function App() {
   return (
@@ -105,6 +106,7 @@ function MainLayout() {
     { id: 'channels' as const, label: t.channels, icon: '▤' },
     { id: 'network' as const, label: t.network, icon: '⌘' },
     { id: 'stats' as const, label: he ? 'סטטיסטיקות' : 'Stats', icon: '◈' },
+    { id: 'video' as const, label: he ? 'אולפן' : 'Studio', icon: '🎬' },
   ];
 
   return (
@@ -152,6 +154,7 @@ function MainLayout() {
         {page === 'network' && <HomeInspector />}
         {page === 'stats' && <Stats />}
         {page === 'leonidas' && <LeonidasJobs />}
+        {page === 'video' && <VideoStudio />}
         {page === 'integrations' && <EngineIntegrations />}
         {page === 'settings' && <Settings />}
       </main>
