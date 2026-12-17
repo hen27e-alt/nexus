@@ -5,7 +5,9 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field
+from urllib.parse import urlsplit
+
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -31,6 +33,16 @@ class Settings(BaseSettings):
     # ── NEXUS backend server ─────────────────────────────────────────────────
     nexus_host: str = "127.0.0.1"
     nexus_port: int = 7700
+
+    @field_validator("zula_base_url")
+    @classmethod
+    def validate_zula_base_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("ZULA_BASE_URL must use an HTTP loopback address.")
+        if parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("ZULA_BASE_URL must not contain credentials, query, or fragment.")
+        return value.rstrip("/")
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
