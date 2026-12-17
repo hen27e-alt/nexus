@@ -122,6 +122,28 @@ class JobStore:
             raise RuntimeError("Job persistence failed.")
         return decoded, created
 
+    def claim_for_dispatch(self, job_id: str, now: str) -> dict[str, Any] | None:
+        """Atomically claim an awaiting-approval job so concurrent approvals cannot double-dispatch."""
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """UPDATE orchestration_jobs SET status='dispatching', updated_at=?, dispatched_at=?
+                   WHERE job_id=? AND status='awaiting_approval'""",
+                (now, now, job_id),
+            )
+            if cursor.rowcount != 1:
+                return None
+            conn.execute(
+                """INSERT INTO orchestration_job_events
+                   (job_id, event_type, from_status, to_status, message, created_at)
+                   VALUES (?, 'job.approval_granted', 'awaiting_approval', 'dispatching',
+                           'Explicit approval received; dispatching to ZULA.', ?)""",
+                (job_id, now),
+            )
+            row = conn.execute(
+                "SELECT * FROM orchestration_jobs WHERE job_id=?", (job_id,)
+            ).fetchone()
+        return self._decode(row)
+
     def get(self, job_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
             row = conn.execute(
