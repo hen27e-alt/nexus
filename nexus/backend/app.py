@@ -16,6 +16,7 @@ from nexus.backend.routes import engines as engines_router
 from nexus.backend.routes import home_security as home_security_router
 from nexus.backend.routes import jobs as jobs_router
 from nexus.backend.routes import orchestration as orchestration_router
+from nexus.backend.routes import orchestration_jobs as orchestration_jobs_router
 from nexus.backend.routes import platform_proxy as platform_proxy_router
 from nexus.backend.routes import studio_proxy as studio_proxy_router
 
@@ -108,6 +109,8 @@ def create_app() -> FastAPI:
     app.include_router(engines_router.router)
     app.include_router(jobs_router.router)
     app.include_router(orchestration_router.router)
+    app.include_router(orchestration_jobs_router.router)
+    app.include_router(orchestration_jobs_router.local_router)
     app.include_router(home_security_router.router)
     app.include_router(platform_proxy_router.router)
 

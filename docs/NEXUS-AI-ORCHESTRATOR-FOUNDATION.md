@@ -34,6 +34,40 @@ Example request:
 
 The endpoint returns a draft plan only. It does not execute jobs.
 
+### Durable job lifecycle (ZULA adapter v1.0)
+
+- `POST /orchestrator/jobs` — create a durable NEXUS job record. Requires
+  `Authorization: Bearer <NEXUS_AUTH_TOKEN>`. Jobs start in `awaiting_approval`;
+  no engine is called until explicit approval. Optional `Idempotency-Key` avoids
+  duplicate NEXUS records for retried create requests.
+- `POST /orchestrator/jobs/{job_id}/approve` — dispatch the approved job to ZULA.
+  NEXUS sends `X-Nexus-API-Version: 1.0` and the dedicated
+  `NEXUS_ENGINE_SECRET_ZOULA` service identity, never the ALPHA token.
+- `GET /orchestrator/jobs` and `GET /orchestrator/jobs/{job_id}` — list and
+  inspect persisted jobs; detail reads synchronize active job state from ZULA.
+- `GET /orchestrator/jobs/{job_id}/events` — append-only lifecycle event history.
+- `POST /orchestrator/jobs/{job_id}/cancel` — cancel an awaiting-approval or
+  confirmed queued job. Running jobs cannot be force-cancelled through this
+  adapter contract.
+- The local Hebrew Studio uses matching `/orchestrator/local/jobs` endpoints.
+  These are protected by the existing loopback-client and trusted-Origin guard;
+  the browser never receives or stores the NEXUS bearer token.
+
+NEXUS persists job state and correlation IDs in a local SQLite database. A
+network timeout during dispatch is recorded as `dispatch_unknown`; NEXUS does
+not automatically retry because ZULA may already have accepted the work. Manual
+reconciliation is required before another dispatch.
+
+The zero-spend guard is enforced separately from per-job approval:
+`NEXUS_ALLOW_PAID_ZULA_JOBS` defaults to `false`. Because ZULA may use paid
+OpenAI/Gemini providers, approval alone does not enable dispatch. The owner must
+explicitly review provider pricing and set this environment variable to `true`
+before NEXUS will dispatch ZULA jobs. CI enables this only in isolated test
+fixtures. This first execution adapter
+supports ZULA creative story/scene/character/dialogue jobs only. LEONIDAS keeps
+its existing `/engines/leonidas/jobs` API; ALPHA remains an independent audio
+service and is not falsely represented as an asynchronous job queue.
+
 ## Platform integration rules
 
 1. Local engines are contacted only through explicitly configured loopback

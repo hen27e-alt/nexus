@@ -5,6 +5,9 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
+from urllib.parse import urlsplit
+
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -14,6 +17,16 @@ class Settings(BaseSettings):
     leonidas_base_url: str = "http://127.0.0.1:8700"
     leonidas_timeout: float = 30.0
 
+    # ── ZULA connection (independent engine; explicit service identity) ─────
+    zula_base_url: str = "http://127.0.0.1:4100"
+    zula_engine_token: str = Field(default="", validation_alias=AliasChoices("NEXUS_ENGINE_SECRET_ZOULA", "ZULA_ENGINE_TOKEN"))
+    zula_timeout: float = 10.0
+
+    # ── Durable NEXUS orchestration jobs ────────────────────────────────────
+    nexus_jobs_db_path: str = "./data/nexus-jobs.sqlite3"
+    # ZULA currently may call paid OpenAI/Gemini providers; keep dispatch disabled by default.
+    nexus_allow_paid_zula_jobs: bool = False
+
     # ── Shared auth token ────────────────────────────────────────────────────
     # Same value must be set on LEONIDAS side as NEXUS_AUTH_TOKEN.
     # Fail-fast: Pydantic will raise ValidationError at import if not set.
@@ -22,6 +35,16 @@ class Settings(BaseSettings):
     # ── NEXUS backend server ─────────────────────────────────────────────────
     nexus_host: str = "127.0.0.1"
     nexus_port: int = 7700
+
+    @field_validator("zula_base_url")
+    @classmethod
+    def validate_zula_base_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("ZULA_BASE_URL must use an HTTP loopback address.")
+        if parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("ZULA_BASE_URL must not contain credentials, query, or fragment.")
+        return value.rstrip("/")
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 

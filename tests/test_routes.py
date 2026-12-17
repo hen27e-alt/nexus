@@ -33,8 +33,8 @@ def test_list_engines(client):
     r = client.get("/engines")
     assert r.status_code == 200
     engines = r.json()["engines"]
-    assert len(engines) == 1
-    assert engines[0]["engine_id"] == "leonidas"
+    assert len(engines) == 2
+    assert {engine["engine_id"] for engine in engines} == {"leonidas", "zula"}
 
 
 def test_get_engine(client):
