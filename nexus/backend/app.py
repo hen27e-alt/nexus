@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from nexus.backend.routes import audio as audio_router
 from nexus.backend.routes import engines as engines_router
 from nexus.backend.routes import home_security as home_security_router
 from nexus.backend.routes import jobs as jobs_router
@@ -28,6 +29,33 @@ _DEFAULT_STUDIO_PATH = pathlib.Path(__file__).resolve().parent / "static" / "stu
 _STUDIO_PATH = pathlib.Path(
     os.environ.get("NEXUS_STUDIO_PATH", str(_DEFAULT_STUDIO_PATH))
 ).expanduser().resolve()
+
+
+async def _alpha_probe_loop() -> None:
+    """Background task: probe ALPHA every 60 s and update registry."""
+    from nexus.backend.clients.alpha import AlphaUnavailableError, get_alpha_client
+    from nexus.backend.registry.engines import get_registry
+
+    await asyncio.sleep(3)
+
+    while True:
+        try:
+            async with get_alpha_client() as client:
+                result = await client.health()
+                get_registry().update_health(
+                    "alpha",
+                    healthy=result.get("status") == "ok",
+                    reachable=True,
+                    last_health=result,
+                )
+                logger.debug("ALPHA probe: %s", result.get("status"))
+        except AlphaUnavailableError:
+            get_registry().update_health("alpha", healthy=False, reachable=False)
+            logger.info("ALPHA unreachable (probe)")
+        except Exception as exc:
+            logger.debug("ALPHA probe error: %s", exc)
+
+        await asyncio.sleep(_PROBE_INTERVAL_SECS)
 
 
 async def _health_probe_loop() -> None:
@@ -75,9 +103,11 @@ async def lifespan(app: FastAPI):
     logger.info("NEXUS backend starting on port %d", s.nexus_port)
     logger.info("LEONIDAS base URL: %s", s.leonidas_base_url)
 
-    task = asyncio.create_task(_health_probe_loop())
+    task_leonidas = asyncio.create_task(_health_probe_loop())
+    task_alpha = asyncio.create_task(_alpha_probe_loop())
     yield
-    task.cancel()
+    task_leonidas.cancel()
+    task_alpha.cancel()
     logger.info("NEXUS backend shutting down.")
 
 
@@ -106,6 +136,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(engines_router.router)
+    app.include_router(audio_router.router)
     app.include_router(jobs_router.router)
     app.include_router(orchestration_router.router)
     app.include_router(home_security_router.router)

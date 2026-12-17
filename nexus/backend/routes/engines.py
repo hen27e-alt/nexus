@@ -11,6 +11,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
+from nexus.backend.clients.alpha import AlphaUnavailableError, get_alpha_client
 from nexus.backend.clients.leonidas import (
     LeonidasAuthError,
     LeonidasUnavailableError,
@@ -49,6 +50,17 @@ async def get_engine(engine_id: str = Path(...)):
 async def engine_health(engine_id: str = Path(...)):
     """Proxy GET /health from the target engine."""
     _engine_or_404(engine_id)
+
+    if engine_id == "alpha":
+        async with get_alpha_client() as client:
+            try:
+                result = await client.health()
+                get_registry().update_health(engine_id, result.get("status") == "ok", reachable=True, last_health=result)
+                return result
+            except AlphaUnavailableError as exc:
+                get_registry().update_health(engine_id, False, reachable=False)
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+
     if engine_id != "leonidas":
         raise HTTPException(status_code=501, detail="Engine not supported yet.")
 
@@ -84,6 +96,18 @@ async def engine_diagnostics(engine_id: str = Path(...)):
 async def engine_capabilities(engine_id: str = Path(...)):
     """Proxy GET /capabilities from the target engine."""
     _engine_or_404(engine_id)
+
+    if engine_id == "alpha":
+        async with get_alpha_client() as client:
+            try:
+                result = await client.capabilities()
+                if caps_data := result.get("capabilities"):
+                    caps = [k for k, v in caps_data.items() if v.get("available")]
+                    get_registry().update_capabilities(engine_id, caps)
+                return result
+            except AlphaUnavailableError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+
     if engine_id != "leonidas":
         raise HTTPException(status_code=501, detail="Engine not supported yet.")
 

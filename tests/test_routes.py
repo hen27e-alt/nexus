@@ -14,8 +14,10 @@ import httpx
 
 os.environ.setdefault("NEXUS_AUTH_TOKEN", "test-token-nexus")
 os.environ.setdefault("LEONIDAS_BASE_URL", "http://127.0.0.1:8700")
+os.environ.setdefault("ALPHA_BASE_URL", "http://127.0.0.1:8101")
 
 LEONIDAS_URL = "http://127.0.0.1:8700"
+ALPHA_URL = "http://127.0.0.1:8101"
 
 
 # ── /health (NEXUS backend) ───────────────────────────────────────────────────
@@ -33,8 +35,9 @@ def test_list_engines(client):
     r = client.get("/engines")
     assert r.status_code == 200
     engines = r.json()["engines"]
-    assert len(engines) == 1
-    assert engines[0]["engine_id"] == "leonidas"
+    ids = {e["engine_id"] for e in engines}
+    assert "leonidas" in ids
+    assert "alpha" in ids
 
 
 def test_get_engine(client):
@@ -461,3 +464,83 @@ def test_studio_proxy_leonidas_offline(client, auth_headers):
         r = client.get("/jobs", headers=auth_headers)
     assert r.status_code == 503
     assert "test-token-nexus" not in r.text
+
+
+# ── /engines/alpha/health ─────────────────────────────────────────────────────
+
+def test_alpha_engine_health_ok(client):
+    with respx.mock(base_url=ALPHA_URL) as mock:
+        mock.get("/health").mock(return_value=httpx.Response(200, json={"status": "ok", "service": "alpha", "version": "0.1.0"}))
+        r = client.get("/engines/alpha/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+
+
+def test_alpha_engine_health_down(client):
+    with respx.mock(base_url=ALPHA_URL) as mock:
+        mock.get("/health").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.get("/engines/alpha/health")
+    assert r.status_code == 503
+
+
+# ── /engines/alpha/capabilities ───────────────────────────────────────────────
+
+def test_alpha_engine_capabilities_ok(client):
+    caps_response = {
+        "service": "alpha",
+        "version": "0.1.0",
+        "capabilities": {
+            "audio.transcription": {"available": True, "provider": "openai"},
+            "audio.speech": {"available": True, "provider": "openai"},
+            "language.text": {"available": False, "status": "planned"},
+        },
+    }
+    with respx.mock(base_url=ALPHA_URL) as mock:
+        mock.get("/v1/capabilities").mock(return_value=httpx.Response(200, json=caps_response))
+        r = client.get("/engines/alpha/capabilities")
+    assert r.status_code == 200
+    assert "audio.transcription" in r.json()["capabilities"]
+
+
+# ── /audio/speech ─────────────────────────────────────────────────────────────
+
+def test_audio_speech_ok(client, auth_headers):
+    with respx.mock(base_url=ALPHA_URL) as mock:
+        mock.post("/v1/audio/speech").mock(
+            return_value=httpx.Response(200, content=b"fake-mp3-bytes", headers={"content-type": "audio/mpeg"})
+        )
+        r = client.post("/audio/speech", json={"text": "שלום עולם"}, headers=auth_headers)
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "audio/mpeg"
+
+
+def test_audio_speech_no_auth(client):
+    r = client.post("/audio/speech", json={"text": "שלום"})
+    assert r.status_code == 401
+
+
+def test_audio_speech_alpha_down(client, auth_headers):
+    with respx.mock(base_url=ALPHA_URL) as mock:
+        mock.post("/v1/audio/speech").mock(side_effect=httpx.ConnectError("refused"))
+        r = client.post("/audio/speech", json={"text": "שלום"}, headers=auth_headers)
+    assert r.status_code == 503
+
+
+# ── /audio/transcriptions ─────────────────────────────────────────────────────
+
+def test_audio_transcription_no_auth(client):
+    r = client.post(
+        "/audio/transcriptions",
+        files={"file": ("test.wav", b"fake-audio", "audio/wav")},
+    )
+    assert r.status_code == 401
+
+
+def test_audio_transcription_empty_file(client, auth_headers):
+    r = client.post(
+        "/audio/transcriptions",
+        files={"file": ("empty.wav", b"", "audio/wav")},
+        headers=auth_headers,
+    )
+    assert r.status_code == 400
+    assert r.json()["detail"]["code"] == "empty_audio"

@@ -40,8 +40,8 @@ class PlatformRegistry:
         value = os.getenv(env_name, default)
         if not value:
             return None
-        # Prevent arbitrary remote targets and SSRF through local-engine config.
-        if not value.startswith(("http://127.0.0.1:", "http://localhost:", "http://[::1]:")):
+        # Allow loopback and Docker Compose internal service names (e.g. http://alpha:).
+        if not value.startswith(("http://127.0.0.1:", "http://localhost:", "http://[::1]:", "http://alpha:", "http://nexus:")):
             return None
         return value.rstrip("/")
 

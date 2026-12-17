@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     leonidas_base_url: str = "http://127.0.0.1:8700"
     leonidas_timeout: float = 30.0
 
+    # ── ALPHA connection ─────────────────────────────────────────────────────
+    alpha_base_url: str = "http://alpha:8101"
+    alpha_timeout: float = 30.0
+
     # ── Shared auth token ────────────────────────────────────────────────────
     # Same value must be set on LEONIDAS side as NEXUS_AUTH_TOKEN.
     # Fail-fast: Pydantic will raise ValidationError at import if not set.

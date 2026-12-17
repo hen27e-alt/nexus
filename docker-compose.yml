@@ -1,0 +1,27 @@
+services:
+  alpha:
+    build:
+      context: ../alpha
+    env_file:
+      - ../alpha/.env
+    restart: unless-stopped
+    networks:
+      - nexus-net
+
+  nexus:
+    build: .
+    ports:
+      - "${NEXUS_PORT:-7700}:${NEXUS_PORT:-7700}"
+    env_file:
+      - .env
+    environment:
+      - ALPHA_BASE_URL=http://alpha:8101
+    depends_on:
+      - alpha
+    restart: unless-stopped
+    networks:
+      - nexus-net
+
+networks:
+  nexus-net:
+    driver: bridge

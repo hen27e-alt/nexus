@@ -112,6 +112,19 @@ def build_default_registry() -> EngineRegistry:
             ],
         )
     )
+    registry.register(
+        EngineRegistration(
+            engine_id="alpha",
+            display_name="ALPHA Audio Engine",
+            base_url=s.alpha_base_url,
+            capabilities=[
+                "health_check",
+                "capabilities",
+                "audio.transcription",
+                "audio.speech",
+            ],
+        )
+    )
     return registry
 
 
