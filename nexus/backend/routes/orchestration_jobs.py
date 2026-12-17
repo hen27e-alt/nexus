@@ -88,6 +88,9 @@ def _sync_remote_status(job: dict[str, Any], remote: dict[str, Any]) -> dict[str
     result_metadata = remote.get("resultMetadata")
     if not isinstance(result_metadata, dict):
         result_metadata = None
+    if (job["status"] == remote_status and progress == job["progress"]
+            and remote.get("progressMessage") == job["progress_message"]):
+        return job
     return get_job_store().transition(
         job["job_id"],
         status=remote_status,
@@ -166,17 +169,11 @@ async def get_job(job_id: str):
 @router.post("/{job_id}/approve", dependencies=[Depends(_require_token)])
 async def approve_job(job_id: str):
     job = _job_or_404(job_id)
-    if job["status"] != "awaiting_approval":
-        raise HTTPException(status_code=409, detail=f"Job cannot be approved from status '{job['status']}'.")
     store = get_job_store()
-    job = store.transition(
-        job_id,
-        status="dispatching",
-        now=_now(),
-        event_type="job.approval_granted",
-        message="Explicit approval received; dispatching to ZULA.",
-        dispatched_at=_now(),
-    )
+    job = store.claim_for_dispatch(job_id, _now())
+    if job is None:
+        latest = _job_or_404(job_id)
+        raise HTTPException(status_code=409, detail=f"Job cannot be approved from status '{latest['status']}'.")
     try:
         async with get_zula_client() as client:
             accepted = await client.submit_job(
