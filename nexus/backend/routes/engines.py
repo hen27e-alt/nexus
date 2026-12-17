@@ -20,6 +20,7 @@ from nexus.backend.registry.engines import get_registry
 from nexus.backend.clients.zula import (
     ZulaAuthError,
     ZulaUnavailableError,
+    ZulaRequestError,
     get_zula_client,
 )
 
@@ -64,6 +65,9 @@ async def engine_health(engine_id: str = Path(...)):
                 get_registry().update_health(engine_id, False, reachable=False)
                 raise HTTPException(status_code=503, detail=str(exc)) from exc
             except ZulaAuthError as exc:
+                get_registry().update_health(engine_id, False, reachable=True)
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
+            except ZulaRequestError as exc:
                 get_registry().update_health(engine_id, False, reachable=True)
                 raise HTTPException(status_code=502, detail=str(exc)) from exc
     if engine_id != "leonidas":
@@ -113,6 +117,8 @@ async def engine_capabilities(engine_id: str = Path(...)):
             except ZulaUnavailableError as exc:
                 raise HTTPException(status_code=503, detail=str(exc)) from exc
             except ZulaAuthError as exc:
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
+            except ZulaRequestError as exc:
                 raise HTTPException(status_code=502, detail=str(exc)) from exc
     if engine_id != "leonidas":
         raise HTTPException(status_code=501, detail="Engine not supported yet.")
