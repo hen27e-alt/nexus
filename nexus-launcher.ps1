@@ -131,6 +131,30 @@ if ($hiSecret -and -not (Test-Port 8800)) {
     }
 }
 
+# ── start ZULA API (port 4100) ───────────────────────────────────────────────
+
+$zulaDir = "C:\zula"
+if (-not (Test-Port 4100)) {
+    if (Test-Path "$zulaDir\apps\api\dist\server.js") {
+        Write-Host "[zula] starting..." -ForegroundColor Cyan
+        $zulaLog = Join-Path $LogDir "zula"
+        Start-Process powershell.exe `
+            -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"Set-Location '$zulaDir'; node apps\api\dist\server.js`"" `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput "$zulaLog.stdout.log" `
+            -RedirectStandardError  "$zulaLog.stderr.log"
+        if (Wait-Port 4100 30) {
+            Write-Host "[zula] ready on port 4100" -ForegroundColor Green
+        } else {
+            Write-Host "[zula] did not start in time — continuing anyway" -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "[zula] dist not found — run: cd C:\zula; pnpm --filter @zula/api build" -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "[zula] already running on port 4100" -ForegroundColor Green
+}
+
 # ── open UI ───────────────────────────────────────────────────────────────────
 
 if (-not $NoElectron) {
