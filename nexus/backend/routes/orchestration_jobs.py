@@ -181,6 +181,14 @@ async def get_job(job_id: str):
 @router.post("/{job_id}/approve", dependencies=[Depends(_require_token)])
 async def approve_job(job_id: str):
     job = _job_or_404(job_id)
+    if not get_settings().nexus_allow_paid_zula_jobs:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "paid_zula_dispatch_disabled",
+                "message": "ZULA dispatch is disabled by the zero-spend policy. Review provider costs, then explicitly set NEXUS_ALLOW_PAID_ZULA_JOBS=true.",
+            },
+        )
     store = get_job_store()
     job = store.claim_for_dispatch(job_id, _now())
     if job is None:
