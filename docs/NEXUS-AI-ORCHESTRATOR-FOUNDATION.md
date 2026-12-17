@@ -56,7 +56,14 @@ The endpoint returns a draft plan only. It does not execute jobs.
 NEXUS persists job state and correlation IDs in a local SQLite database. A
 network timeout during dispatch is recorded as `dispatch_unknown`; NEXUS does
 not automatically retry because ZULA may already have accepted the work. Manual
-reconciliation is required before another dispatch. This first execution adapter
+reconciliation is required before another dispatch.
+
+The zero-spend guard is enforced separately from per-job approval:
+`NEXUS_ALLOW_PAID_ZULA_JOBS` defaults to `false`. Because ZULA may use paid
+OpenAI/Gemini providers, approval alone does not enable dispatch. The owner must
+explicitly review provider pricing and set this environment variable to `true`
+before NEXUS will dispatch ZULA jobs. CI enables this only in isolated test
+fixtures. This first execution adapter
 supports ZULA creative story/scene/character/dialogue jobs only. LEONIDAS keeps
 its existing `/engines/leonidas/jobs` API; ALPHA remains an independent audio
 service and is not falsely represented as an asynchronous job queue.
