@@ -77,6 +77,9 @@ def _job_or_404(job_id: str) -> dict[str, Any]:
 
 
 def _sync_remote_status(job: dict[str, Any], remote: dict[str, Any]) -> dict[str, Any]:
+    remote_job_id = remote.get("jobId")
+    if remote_job_id is not None and remote_job_id != job["job_id"]:
+        return job
     remote_status = remote.get("status")
     if remote_status not in {"queued", "running", "completed", "failed", "cancelled"}:
         return job
@@ -114,15 +117,23 @@ async def create_job(
 ):
     """Create a durable job record. Execution always waits for explicit approval."""
     correlation_id = str(uuid4())
+    normalized_key = idempotency_key.strip() if idempotency_key and idempotency_key.strip() else None
     job, created = get_job_store().create(
         engine_id=body.engine_id,
         job_type=body.job_type,
         payload=body.payload,
         priority=body.priority,
         correlation_id=correlation_id,
-        idempotency_key=idempotency_key.strip() if idempotency_key else None,
+        idempotency_key=normalized_key,
         now=_now(),
     )
+    if not created and (
+        job["engine_id"] != body.engine_id
+        or job["job_type"] != body.job_type
+        or job["payload"] != body.payload
+        or job["priority"] != body.priority
+    ):
+        raise HTTPException(status_code=409, detail="Idempotency-Key was already used for a different job request.")
     response = {
         "job": job,
         "created": created,
