@@ -212,3 +212,25 @@ def test_zula_client_rejects_non_loopback_target():
 
     with pytest.raises(ValueError, match="loopback"):
         ZulaClient("https://example.com", "secret")
+
+
+
+def test_local_studio_job_routes_use_same_lifecycle_without_browser_token(client, monkeypatch, tmp_path):
+    from nexus.backend.routes.orchestration import _require_local_browser
+
+    monkeypatch.setenv("NEXUS_JOBS_DB_PATH", str(tmp_path / "local-jobs.sqlite3"))
+    client.app.dependency_overrides[_require_local_browser] = lambda: None
+    try:
+        created = client.post("/orchestrator/local/jobs", json=JOB_BODY)
+        assert created.status_code == 202
+        job_id = created.json()["job"]["job_id"]
+
+        listed = client.get("/orchestrator/local/jobs")
+        assert listed.status_code == 200
+        assert listed.json()["total"] == 1
+
+        events = client.get(f"/orchestrator/local/jobs/{job_id}/events")
+        assert events.status_code == 200
+        assert events.json()["events"][0]["event_type"] == "job.created"
+    finally:
+        client.app.dependency_overrides.pop(_require_local_browser, None)
