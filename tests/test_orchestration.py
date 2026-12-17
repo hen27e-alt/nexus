@@ -81,3 +81,12 @@ def test_local_studio_endpoint_rejects_untrusted_origin():
     with pytest.raises(HTTPException) as error:
         _require_local_browser(Request(scope))
     assert error.value.status_code == 403
+
+
+
+def test_alpha_studio_is_registered_and_launchable_by_default(monkeypatch):
+    monkeypatch.delenv("ALPHA_BASE_URL", raising=False)
+    alpha = PlatformRegistry().get("alpha")
+    assert alpha is not None
+    assert alpha.base_url == "http://127.0.0.1:8101"
+    assert alpha.status == "configured"

@@ -165,7 +165,7 @@ const names={
   nexus:     ["N","NEXUS",      "מנהל המערכות המרכזי"]
 };
 // Platforms available as embedded views (served through NEXUS gateway)
-const platformUrls={leonidas:"/platforms/leonidas"};
+const platformUrls={leonidas:"/platforms/leonidas",alpha:"http://127.0.0.1:8101/"};
 
 const evLog=[];
 function logEvent(title,detail){evLog.unshift({title,detail,time:new Date().toLocaleTimeString("he-IL")});evLog.splice(5);$("events").innerHTML=evLog.map(e=>'<div class="event"><span class="bullet"></span><div><b>'+esc(e.title)+'</b><small>'+esc(e.detail)+' · '+e.time+'</small></div></div>').join("")}
