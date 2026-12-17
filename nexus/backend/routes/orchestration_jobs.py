@@ -20,6 +20,7 @@ from nexus.backend.clients.zula import (
 )
 from nexus.backend.config import get_settings
 from nexus.backend.jobs.store import get_job_store
+from nexus.backend.routes.orchestration import _require_local_browser
 
 router = APIRouter(prefix="/orchestrator/jobs", tags=["orchestration-jobs"])
 _bearer = HTTPBearer(auto_error=True)
@@ -278,3 +279,45 @@ async def cancel_job(job_id: str):
         completed_at=_now(),
     )
     return {"job": updated}
+
+
+# Browser-safe local endpoints: same-origin Studio calls never receive the NEXUS bearer token.
+local_router = APIRouter(prefix="/orchestrator/local/jobs", tags=["local-jobs"])
+
+
+@local_router.post("", status_code=202, dependencies=[Depends(_require_local_browser)])
+async def create_local_job(
+    body: CreateOrchestrationJobRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128),
+):
+    return await create_job(body, idempotency_key)
+
+
+@local_router.get("", dependencies=[Depends(_require_local_browser)])
+async def list_local_jobs(
+    status: str | None = Query(default=None),
+    engine_id: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+):
+    return await list_jobs(status, engine_id, limit, offset)
+
+
+@local_router.get("/{job_id}/events", dependencies=[Depends(_require_local_browser)])
+async def local_job_events(job_id: str):
+    return await job_events(job_id)
+
+
+@local_router.get("/{job_id}", dependencies=[Depends(_require_local_browser)])
+async def get_local_job(job_id: str):
+    return await get_job(job_id)
+
+
+@local_router.post("/{job_id}/approve", dependencies=[Depends(_require_local_browser)])
+async def approve_local_job(job_id: str):
+    return await approve_job(job_id)
+
+
+@local_router.post("/{job_id}/cancel", dependencies=[Depends(_require_local_browser)])
+async def cancel_local_job(job_id: str):
+    return await cancel_job(job_id)
