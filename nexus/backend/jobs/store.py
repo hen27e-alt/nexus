@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
+from typing import Iterator
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -14,9 +16,9 @@ class JobStore:
     """Small local-first durable store; engine databases remain independent."""
 
     def __init__(self, path: str) -> None:
-        self.path = path
-        if path != ":memory:":
-            Path(path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+        self.path = path if path == ":memory:" else str(Path(path).expanduser().resolve())
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
@@ -28,8 +30,20 @@ class JobStore:
             conn.execute("PRAGMA journal_mode = WAL")
         return conn
 
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        conn = self._connect()
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
     def _initialize(self) -> None:
-        with self._connect() as conn:
+        with self._connection() as conn:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS orchestration_jobs (
                     job_id TEXT PRIMARY KEY,
@@ -91,7 +105,7 @@ class JobStore:
         now: str,
     ) -> tuple[dict[str, Any], bool]:
         job_id = str(uuid4())
-        with self._connect() as conn:
+        with self._connection() as conn:
             cursor = conn.execute(
                 """INSERT OR IGNORE INTO orchestration_jobs
                    (job_id, engine_id, job_type, status, payload_json, priority,
@@ -124,7 +138,7 @@ class JobStore:
 
     def claim_for_dispatch(self, job_id: str, now: str) -> dict[str, Any] | None:
         """Atomically claim an awaiting-approval job so concurrent approvals cannot double-dispatch."""
-        with self._connect() as conn:
+        with self._connection() as conn:
             cursor = conn.execute(
                 """UPDATE orchestration_jobs SET status='dispatching', updated_at=?, dispatched_at=?
                    WHERE job_id=? AND status='awaiting_approval'""",
@@ -145,7 +159,7 @@ class JobStore:
         return self._decode(row)
 
     def get(self, job_id: str) -> dict[str, Any] | None:
-        with self._connect() as conn:
+        with self._connection() as conn:
             row = conn.execute(
                 "SELECT * FROM orchestration_jobs WHERE job_id=?", (job_id,)
             ).fetchone()
@@ -164,7 +178,7 @@ class JobStore:
             clauses.append("engine_id=?")
             params.append(engine_id)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        with self._connect() as conn:
+        with self._connection() as conn:
             total = conn.execute(
                 f"SELECT COUNT(*) FROM orchestration_jobs {where}", params
             ).fetchone()[0]
@@ -193,7 +207,7 @@ class JobStore:
         dispatched_at: str | None = None,
         completed_at: str | None = None,
     ) -> dict[str, Any] | None:
-        with self._connect() as conn:
+        with self._connection() as conn:
             current = conn.execute(
                 "SELECT status FROM orchestration_jobs WHERE job_id=?", (job_id,)
             ).fetchone()
@@ -228,7 +242,7 @@ class JobStore:
         return self._decode(row)
 
     def events(self, job_id: str) -> list[dict[str, Any]]:
-        with self._connect() as conn:
+        with self._connection() as conn:
             rows = conn.execute(
                 """SELECT event_id, event_type, from_status, to_status, message, created_at
                    FROM orchestration_job_events WHERE job_id=? ORDER BY event_id""",
