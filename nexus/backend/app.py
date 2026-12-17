@@ -110,6 +110,7 @@ def create_app() -> FastAPI:
     app.include_router(jobs_router.router)
     app.include_router(orchestration_router.router)
     app.include_router(orchestration_jobs_router.router)
+    app.include_router(orchestration_jobs_router.local_router)
     app.include_router(home_security_router.router)
     app.include_router(platform_proxy_router.router)
 
