@@ -6,20 +6,33 @@ Supported backends (configure via .env):
   HOME_CAMERAS=192.168.1.100,192.168.1.101   (optional, comma-separated IPs)
 
 If HOME_ASSISTANT_URL is not set, returns status="not_configured" so the
-frontend shows the setup wizard.
+frontend shows the setup wizard. All endpoints require the NEXUS bearer token:
+home-security data and alarm controls must never be exposed based on Origin alone.
 """
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
+
+from nexus.backend.config import get_settings
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/home", tags=["home-security"])
+_bearer = HTTPBearer(auto_error=True)
+
+
+def _require_token(credentials: HTTPAuthorizationCredentials = Depends(_bearer)) -> None:
+    expected = get_settings().nexus_auth_token
+    if not hmac.compare_digest(credentials.credentials, expected):
+        raise HTTPException(status_code=401, detail="Invalid NEXUS_AUTH_TOKEN.")
+
 
 _HA_URL   = (os.getenv("HOME_ASSISTANT_URL", "") or "").rstrip("/")
 _HA_TOKEN = os.getenv("HOME_ASSISTANT_TOKEN", "")
@@ -45,7 +58,7 @@ async def _ha_post(path: str, payload: dict) -> Any:
         return r.json()
 
 
-@router.get("/status")
+@router.get("/status", dependencies=[Depends(_require_token)])
 async def home_status():
     """Return full home security status from Home Assistant."""
     if not _HA_URL:
@@ -72,61 +85,44 @@ async def home_status():
         attrs: dict = s.get("attributes", {})
         name: str = attrs.get("friendly_name", entity_id)
 
-        # Motion / binary sensors
         if entity_id.startswith("binary_sensor.") and "motion" in entity_id:
-            sensors.append({
-                "id": entity_id,
-                "name": name,
-                "active": state_val == "on",
-                "type": "motion",
-            })
-        # Door / window sensors
-        elif entity_id.startswith("binary_sensor.") and any(k in entity_id for k in ("door","window","contact")):
-            sensors.append({
-                "id": entity_id,
-                "name": name,
-                "active": state_val == "on",
-                "type": "contact",
-            })
-        # Alarm control panel
+            sensors.append({"id": entity_id, "name": name, "active": state_val == "on", "type": "motion"})
+        elif entity_id.startswith("binary_sensor.") and any(k in entity_id for k in ("door", "window", "contact")):
+            sensors.append({"id": entity_id, "name": name, "active": state_val == "on", "type": "contact"})
         elif entity_id.startswith("alarm_control_panel."):
             alarm = {"id": entity_id, "name": name, "state": state_val}
-        # Cameras
         elif entity_id.startswith("camera."):
-            cameras.append({"id": entity_id, "name": name, "stream": f"/home/camera/{entity_id.split('.',1)[1]}"})
+            cameras.append({"id": entity_id, "name": name, "stream": f"/home/camera/{entity_id.split('.', 1)[1]}"})
 
-    # Static camera IPs from env if HA has none
     if not cameras and _CAMERAS:
-        cameras = [{"id": f"cam_{i}", "name": f"מצלמה {i+1} ({ip})", "stream": f"rtsp://{ip}"} for i, ip in enumerate(_CAMERAS)]
+        cameras = [
+            {"id": f"cam_{i}", "name": f"מצלמה {i+1} ({ip})", "stream": f"rtsp://{ip}"}
+            for i, ip in enumerate(_CAMERAS)
+        ]
 
-    return {
-        "status": "ok",
-        "alarm": alarm,
-        "sensors": sensors,
-        "cameras": cameras[:8],
-    }
+    return {"status": "ok", "alarm": alarm, "sensors": sensors, "cameras": cameras[:8]}
 
 
 class ArmRequest(BaseModel):
-    action: str  # "arm_away" | "arm_home" | "arm_night" | "disarm"
+    action: str
     code: str = ""
 
 
-@router.post("/arm")
+@router.post("/arm", dependencies=[Depends(_require_token)])
 async def arm_alarm(req: ArmRequest):
-    """Send arm/disarm command to Home Assistant alarm panel."""
+    """Send an arm/disarm command to the Home Assistant alarm panel."""
     if not _HA_URL:
         raise HTTPException(503, detail="Home Assistant לא מוגדר")
 
     allowed = {"arm_away", "arm_home", "arm_night", "disarm"}
     if req.action not in allowed:
-        raise HTTPException(400, detail=f"פעולה לא חוקית: {req.action}")
+        raise HTTPException(400, detail="פעולה לא חוקית")
 
     try:
         states = await _ha_get("states")
         alarm_id = next(
             (s["entity_id"] for s in states if s["entity_id"].startswith("alarm_control_panel.")),
-            None
+            None,
         )
         if not alarm_id:
             raise HTTPException(404, detail="לא נמצא לוח אזעקה ב-Home Assistant")
