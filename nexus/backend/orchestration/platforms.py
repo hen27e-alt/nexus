@@ -48,9 +48,9 @@ class PlatformRegistry:
     def _load_defaults(self) -> None:
         definitions = [
             Platform("alpha", "ALPHA Audio Platform", "local_engine", "http_api",
-                     self._local_url("ALPHA_BASE_URL"), 
+                     self._local_url("ALPHA_BASE_URL", "http://127.0.0.1:8101"), 
                      ("voice_generation", "voice_library", "audio_editing", "podcasts", "radio", "audio_mastering"),
-                     "configured" if os.getenv("ALPHA_BASE_URL") else "unconfigured",
+                     "configured" if self._local_url("ALPHA_BASE_URL", "http://127.0.0.1:8101") else "unconfigured",
                      "local_first_zero_external_spend", "Independent audio production platform."),
             Platform("zula", "ZULA Visual Generation Platform", "local_engine", "http_api",
                      self._local_url("ZULA_BASE_URL"),
