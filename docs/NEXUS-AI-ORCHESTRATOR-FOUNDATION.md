@@ -49,6 +49,9 @@ The endpoint returns a draft plan only. It does not execute jobs.
 - `POST /orchestrator/jobs/{job_id}/cancel` — cancel an awaiting-approval or
   confirmed queued job. Running jobs cannot be force-cancelled through this
   adapter contract.
+- The local Hebrew Studio uses matching `/orchestrator/local/jobs` endpoints.
+  These are protected by the existing loopback-client and trusted-Origin guard;
+  the browser never receives or stores the NEXUS bearer token.
 
 NEXUS persists job state and correlation IDs in a local SQLite database. A
 network timeout during dispatch is recorded as `dispatch_unknown`; NEXUS does
