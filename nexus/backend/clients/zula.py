@@ -83,6 +83,20 @@ class ZulaClient:
             raise ZulaRequestError(502)
         return body
 
+    async def health(self) -> dict[str, Any]:
+        try:
+            response = await self._require_client().get("/health")
+            return self._json(response)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise ZulaUnavailableError(type(exc).__name__) from exc
+
+    async def capabilities(self) -> dict[str, Any]:
+        try:
+            response = await self._require_client().get("/capabilities")
+            return self._json(response)
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            raise ZulaUnavailableError(type(exc).__name__) from exc
+
     async def submit_job(
         self,
         *,
