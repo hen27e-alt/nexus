@@ -14,6 +14,14 @@ class Settings(BaseSettings):
     leonidas_base_url: str = "http://127.0.0.1:8700"
     leonidas_timeout: float = 30.0
 
+    # ── ZULA connection (independent engine; explicit service identity) ─────
+    zula_base_url: str = "http://127.0.0.1:4100"
+    zula_engine_token: str = ""
+    zula_timeout: float = 10.0
+
+    # ── Durable NEXUS orchestration jobs ────────────────────────────────────
+    nexus_jobs_db_path: str = "./data/nexus-jobs.sqlite3"
+
     # ── Shared auth token ────────────────────────────────────────────────────
     # Same value must be set on LEONIDAS side as NEXUS_AUTH_TOKEN.
     # Fail-fast: Pydantic will raise ValidationError at import if not set.
