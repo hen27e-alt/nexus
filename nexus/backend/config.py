@@ -24,6 +24,8 @@ class Settings(BaseSettings):
 
     # ── Durable NEXUS orchestration jobs ────────────────────────────────────
     nexus_jobs_db_path: str = "./data/nexus-jobs.sqlite3"
+    # ZULA currently may call paid OpenAI/Gemini providers; keep dispatch disabled by default.
+    nexus_allow_paid_zula_jobs: bool = False
 
     # ── Shared auth token ────────────────────────────────────────────────────
     # Same value must be set on LEONIDAS side as NEXUS_AUTH_TOKEN.
