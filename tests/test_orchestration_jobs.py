@@ -234,3 +234,26 @@ def test_local_studio_job_routes_use_same_lifecycle_without_browser_token(client
         assert events.json()["events"][0]["event_type"] == "job.created"
     finally:
         client.app.dependency_overrides.pop(_require_local_browser, None)
+
+
+
+def test_zero_spend_policy_blocks_zula_dispatch_until_explicitly_enabled(client, auth_headers, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import nexus.backend.routes.orchestration_jobs as jobs_routes
+
+    monkeypatch.setenv("NEXUS_JOBS_DB_PATH", str(tmp_path / "zero-spend.sqlite3"))
+    monkeypatch.setattr(
+        jobs_routes,
+        "get_settings",
+        lambda: SimpleNamespace(
+            nexus_auth_token="test-token-nexus",
+            nexus_allow_paid_zula_jobs=False,
+        ),
+    )
+    job_id = _create(client, auth_headers).json()["job"]["job_id"]
+    response = client.post(f"/orchestrator/jobs/{job_id}/approve", headers=auth_headers)
+
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "paid_zula_dispatch_disabled"
+    current = client.get(f"/orchestrator/jobs/{job_id}", headers=auth_headers)
+    assert current.json()["job"]["status"] == "awaiting_approval"
