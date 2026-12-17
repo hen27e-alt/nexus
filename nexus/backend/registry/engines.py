@@ -1,7 +1,7 @@
 """
 Engine Registry — tracks registered production engines in NEXUS.
 
-Currently supports one built-in engine: LEONIDAS.
+Built-in adapters currently cover LEONIDAS and ZULA.
 Designed for future multi-engine expansion without structural changes.
 """
 
@@ -109,6 +109,24 @@ def build_default_registry() -> EngineRegistry:
                 "submit_job",
                 "discovery_search",
                 "discovery_import",
+            ],
+        )
+    )
+    registry.register(
+        EngineRegistration(
+            engine_id="zula",
+            display_name="ZULA Creative Production Engine",
+            base_url=s.zula_base_url,
+            capabilities=[
+                "health_check",
+                "capabilities",
+                "creative.story",
+                "creative.scene",
+                "creative.character",
+                "creative.dialogue",
+                "submit_job",
+                "get_job",
+                "cancel_queued_job",
             ],
         )
     )
