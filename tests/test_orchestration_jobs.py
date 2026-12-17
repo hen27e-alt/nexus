@@ -42,6 +42,13 @@ def test_create_job_is_persisted_and_waits_for_approval(client, auth_headers, mo
     assert duplicate.json()["created"] is False
     assert duplicate.json()["job"]["job_id"] == body["job"]["job_id"]
 
+    conflicting = client.post(
+        "/orchestrator/jobs",
+        json={**JOB_BODY, "payload": {"brief": "Different work request"}},
+        headers={**auth_headers, "Idempotency-Key": "campaign-001-story-01"},
+    )
+    assert conflicting.status_code == 409
+
     listed = client.get("/orchestrator/jobs", headers=auth_headers)
     assert listed.status_code == 200
     assert listed.json()["total"] == 1
@@ -178,3 +185,30 @@ def test_job_status_reads_survive_zula_outage(client, auth_headers, monkeypatch,
     assert response.status_code == 200
     assert response.json()["job"]["status"] == "queued"
     assert response.json()["job"]["engine_job_id"] == "zula-engine-004"
+
+
+
+def test_running_job_cannot_be_cancelled_with_queued_only_zula_contract(client, auth_headers, monkeypatch, tmp_path):
+    monkeypatch.setenv("NEXUS_JOBS_DB_PATH", str(tmp_path / "jobs.sqlite3"))
+    job_id = _create(client, auth_headers).json()["job"]["job_id"]
+
+    with respx.mock(base_url=ZULA_URL) as mock:
+        mock.post("/jobs").mock(return_value=httpx.Response(202, json={
+            "engineJobId": "zula-engine-005", "status": "queued",
+        }))
+        client.post(f"/orchestrator/jobs/{job_id}/approve", headers=auth_headers)
+        mock.get("/jobs/zula-engine-005").mock(return_value=httpx.Response(200, json={
+            "jobId": job_id, "status": "running", "progress": 50,
+        }))
+        client.get(f"/orchestrator/jobs/{job_id}", headers=auth_headers)
+        response = client.post(f"/orchestrator/jobs/{job_id}/cancel", headers=auth_headers)
+
+    assert response.status_code == 409
+
+
+def test_zula_client_rejects_non_loopback_target():
+    import pytest
+    from nexus.backend.clients.zula import ZulaClient
+
+    with pytest.raises(ValueError, match="loopback"):
+        ZulaClient("https://example.com", "secret")
