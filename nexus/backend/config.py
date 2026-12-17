@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings
 
 
@@ -16,7 +17,7 @@ class Settings(BaseSettings):
 
     # ── ZULA connection (independent engine; explicit service identity) ─────
     zula_base_url: str = "http://127.0.0.1:4100"
-    zula_engine_token: str = ""
+    zula_engine_token: str = Field(default="", validation_alias=AliasChoices("NEXUS_ENGINE_SECRET_ZOULA", "ZULA_ENGINE_TOKEN"))
     zula_timeout: float = 10.0
 
     # ── Durable NEXUS orchestration jobs ────────────────────────────────────
