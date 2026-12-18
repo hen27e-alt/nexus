@@ -19,6 +19,19 @@ class Settings(BaseSettings):
     # Fail-fast: Pydantic will raise ValidationError at import if not set.
     nexus_auth_token: str
 
+    # ── CRM connection ───────────────────────────────────────────────────────
+    crm_webhook_url: str = ""       # https://<region>-<project>.cloudfunctions.net/nexusWebhook
+    crm_timeout: float = 15.0
+
+    # ── ALPHA connection ─────────────────────────────────────────────────────
+    alpha_base_url: str = "http://127.0.0.1:8101"
+    alpha_api_token: str = ""       # ALPHA_API_TOKEN — empty = public health only
+    alpha_timeout: float = 15.0
+
+    # ── ZULA connection ──────────────────────────────────────────────────────
+    zula_base_url: str = ""         # http://127.0.0.1:4100 — empty = disabled
+    zula_timeout: float = 15.0
+
     # ── NEXUS backend server ─────────────────────────────────────────────────
     nexus_host: str = "127.0.0.1"
     nexus_port: int = 7700
