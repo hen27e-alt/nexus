@@ -19,8 +19,10 @@ def test_list_engines_returns_list():
     reg = build_default_registry()
     engines = reg.list_all()
     assert isinstance(engines, list)
-    assert len(engines) == 1
-    assert engines[0]["engine_id"] == "leonidas"
+    # Always includes leonidas + alpha; zula/crm only when their URLs are set
+    ids = {e["engine_id"] for e in engines}
+    assert "leonidas" in ids
+    assert "alpha" in ids
 
 
 def test_update_health():
