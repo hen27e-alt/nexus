@@ -79,6 +79,21 @@ async def _probe_zula(registry) -> None:
         logger.debug("ZULA probe error: %s", exc)
 
 
+
+async def _probe_crm(registry) -> None:
+    from nexus.backend.clients.crm import CrmDisabledError, CrmError, get_crm_client
+    try:
+        async with get_crm_client() as client:
+            result = await client.health()
+            registry.update_health("crm", healthy=result.get("ok") is True, reachable=True, last_health=result)
+            logger.debug("CRM probe ok")
+    except CrmDisabledError:
+        pass  # CRM not configured — skip silently
+    except CrmError:
+        registry.update_health("crm", healthy=False, reachable=False)
+    except Exception as exc:
+        logger.debug("CRM probe error: %s", exc)
+
 async def _health_probe_loop() -> None:
     """Background task: probe all engines every 60 s and update registry."""
     from nexus.backend.registry.engines import get_registry
@@ -89,6 +104,7 @@ async def _health_probe_loop() -> None:
             _probe_leonidas(reg),
             _probe_alpha(reg),
             _probe_zula(reg),
+            _probe_crm(reg),
             return_exceptions=True,
         )
         await asyncio.sleep(_PROBE_INTERVAL_SECS)

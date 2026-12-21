@@ -4,11 +4,12 @@ Async HTTP client for the CRM Firebase webhook endpoint.
 Security:
   - Base URL locked to config (never caller-supplied) → SSRF prevention.
   - Token never logged or included in error messages.
-  - Response bodies size-capped before forwarding.
+  - Response bodies hard-capped at network level via streaming (not post-read).
   - CrmDisabledError raised immediately when CRM_WEBHOOK_URL is empty.
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -17,7 +18,7 @@ from typing import Any, AsyncIterator
 import httpx
 
 logger = logging.getLogger(__name__)
-_BODY_CAP = 128_000  # 128 KB
+_BODY_CAP = 128_000  # 128 KB — enforced at network read, not after
 
 
 def _redact(msg: str) -> str:
@@ -85,26 +86,34 @@ class CrmClient:
             raise RuntimeError("CrmClient must be used as async context manager.")
         return self._client
 
-    def _handle(self, r: httpx.Response) -> dict:
-        if r.status_code in (401, 403):
-            raise CrmAuthError(f"CRM returned {r.status_code}.")
-        r.raise_for_status()
-        raw = r.content[:_BODY_CAP]
-        return r.json() if raw else {}
+    async def _request(self, method: str, path: str, **kwargs: Any) -> dict:
+        """
+        Stream the response and read at most _BODY_CAP bytes from the network.
+        This prevents unbounded memory use even if the server sends a huge body.
+        """
+        c = self._require_client()
+        async with c.stream(method, path, **kwargs) as r:
+            if r.status_code in (401, 403):
+                raise CrmAuthError(f"CRM returned {r.status_code}.")
+            r.raise_for_status()
+            raw = b""
+            async for chunk in r.aiter_bytes(chunk_size=4096):
+                raw += chunk
+                if len(raw) >= _BODY_CAP:
+                    break
+        return json.loads(raw[:_BODY_CAP]) if raw else {}
 
     async def health(self) -> dict:
         """GET /health — liveness check."""
-        c = self._require_client()
         try:
-            return self._handle(await c.get("/health"))
+            return await self._request("GET", "/health")
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             raise CrmUnavailableError(type(exc).__name__) from exc
 
     async def leads_summary(self) -> dict:
         """GET /leads/summary — lead counts, last 7 days."""
-        c = self._require_client()
         try:
-            return self._handle(await c.get("/leads/summary"))
+            return await self._request("GET", "/leads/summary")
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             raise CrmUnavailableError(type(exc).__name__) from exc
 
@@ -116,14 +125,13 @@ class CrmClient:
         payload: dict | None = None,
     ) -> dict:
         """POST /notify — push an event to CRM."""
-        c = self._require_client()
         try:
-            return self._handle(await c.post("/notify", json={
+            return await self._request("POST", "/notify", json={
                 "event": event,
                 "job_id": job_id,
                 "engine": engine,
                 "payload": payload or {},
-            }))
+            })
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             raise CrmUnavailableError(type(exc).__name__) from exc
 
