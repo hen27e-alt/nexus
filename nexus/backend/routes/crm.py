@@ -38,7 +38,8 @@ def _crm_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=503, detail=f"CRM unreachable: {exc}")
     if isinstance(exc, CrmAuthError):
         return HTTPException(status_code=502, detail=f"CRM auth error: {exc}")
-    return HTTPException(status_code=502, detail=str(exc))
+    logger.debug("Unexpected CRM error: %s", exc)
+    return HTTPException(status_code=502, detail="CRM request failed.")
 
 
 class NotifyRequest(BaseModel):
