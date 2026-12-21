@@ -124,6 +124,20 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    from nexus.backend.config import get_settings as _get_settings
+    _settings = _get_settings()
+
+    _prod_origins = [
+        "https://leonidas-studio-755ef.web.app",
+        "https://leonidas-studio-755ef.firebaseapp.com",
+    ]
+    _dev_origins = [
+        "http://127.0.0.1:7700", "http://localhost:7700",
+        "http://127.0.0.1:8700", "http://localhost:8700",
+        "http://127.0.0.1:3000", "http://localhost:3000",
+        *_prod_origins,
+    ]
+
     app = FastAPI(
         title="NEXUS Backend",
         description="Central orchestration layer for independent production platforms.",
@@ -133,15 +147,7 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            # Local development
-            "http://127.0.0.1:7700", "http://localhost:7700",
-            "http://127.0.0.1:8700", "http://localhost:8700",
-            "http://127.0.0.1:3000", "http://localhost:3000",
-            # Firebase hosted Studio
-            "https://leonidas-studio-755ef.web.app",
-            "https://leonidas-studio-755ef.firebaseapp.com",
-        ],
+        allow_origins=(_dev_origins if _settings.nexus_env == "development" else _prod_origins),
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=True,

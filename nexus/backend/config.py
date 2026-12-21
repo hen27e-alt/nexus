@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # ── NEXUS backend server ─────────────────────────────────────────────────
     nexus_host: str = "127.0.0.1"
     nexus_port: int = 7700
+    nexus_env: str = "production"  # Set to 'development' to allow localhost CORS origins
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
