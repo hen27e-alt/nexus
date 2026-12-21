@@ -133,15 +133,23 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            # Local development
-            "http://127.0.0.1:7700", "http://localhost:7700",
-            "http://127.0.0.1:8700", "http://localhost:8700",
-            "http://127.0.0.1:3000", "http://localhost:3000",
-            # Firebase hosted Studio
-            "https://leonidas-studio-755ef.web.app",
-            "https://leonidas-studio-755ef.firebaseapp.com",
-        ],
+        allow_origins=(
+            [
+                # Local development (dev only — not served in production)
+                "http://127.0.0.1:7700", "http://localhost:7700",
+                "http://127.0.0.1:8700", "http://localhost:8700",
+                "http://127.0.0.1:3000", "http://localhost:3000",
+                # Firebase hosted Studio
+                "https://leonidas-studio-755ef.web.app",
+                "https://leonidas-studio-755ef.firebaseapp.com",
+            ]
+            if settings.nexus_env == "development"
+            else [
+                # Production — Firebase hosted origins only
+                "https://leonidas-studio-755ef.web.app",
+                "https://leonidas-studio-755ef.firebaseapp.com",
+            ]
+        ),
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=True,
