@@ -10,17 +10,17 @@ os.environ.setdefault("LEONIDAS_BASE_URL", "http://127.0.0.1:8700")
 from nexus.backend.registry.engines import EngineRegistration, EngineRegistry, build_default_registry
 
 
-def test_default_registry_has_leonidas():
+def test_default_registry_has_independent_engines():
     reg = build_default_registry()
     assert reg.get("leonidas") is not None
+    assert reg.get("alpha") is not None
 
 
 def test_list_engines_returns_list():
     reg = build_default_registry()
     engines = reg.list_all()
     assert isinstance(engines, list)
-    # Always includes leonidas + alpha; zula/crm only when their URLs are set
-    ids = {e["engine_id"] for e in engines}
+    ids = {engine["engine_id"] for engine in engines}
     assert "leonidas" in ids
     assert "alpha" in ids
 

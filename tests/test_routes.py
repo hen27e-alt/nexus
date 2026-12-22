@@ -33,9 +33,9 @@ def test_list_engines(client):
     r = client.get("/engines")
     assert r.status_code == 200
     engines = r.json()["engines"]
-    ids = {e["engine_id"] for e in engines}
-    assert "leonidas" in ids
-    assert "alpha" in ids
+    assert len(engines) >= 2
+    ids = {engine["engine_id"] for engine in engines}
+    assert {"leonidas", "alpha"}.issubset(ids)
 
 
 def test_get_engine(client):

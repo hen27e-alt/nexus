@@ -1,7 +1,7 @@
 """
 Engine Registry — tracks registered production engines in NEXUS.
 
-Currently supports one built-in engine: LEONIDAS.
+Built-in adapters currently cover LEONIDAS and ZULA.
 Designed for future multi-engine expansion without structural changes.
 """
 
@@ -113,45 +113,54 @@ def build_default_registry() -> EngineRegistry:
             ],
         )
     )
-
+    # ALPHA — always registered (loopback default)
     registry.register(
         EngineRegistration(
             engine_id="alpha",
-            display_name="ALPHA Audio Engine",
+            display_name="ALPHA AI Production Engine",
             base_url=s.alpha_base_url,
             capabilities=[
                 "health_check",
-                "voice_generation",
+                "capabilities",
+                "tts",
                 "transcription",
-                "audio_editing",
+                "submit_job",
+                "get_job",
             ],
         )
     )
 
+    # ZULA — optional, only when URL is configured
     if s.zula_base_url:
         registry.register(
             EngineRegistration(
                 engine_id="zula",
-                display_name="ZULA Visual Generation Platform",
+                display_name="ZULA Creative Production Engine",
                 base_url=s.zula_base_url,
                 capabilities=[
                     "health_check",
-                    "image_generation",
-                    "video_generation",
-                    "scene_generation",
+                    "capabilities",
+                    "creative.story",
+                    "creative.scene",
+                    "creative.character",
+                    "creative.dialogue",
+                    "submit_job",
+                    "get_job",
+                    "cancel_queued_job",
                 ],
             )
         )
 
+    # CRM — optional, only when webhook URL is configured
     if s.crm_webhook_url:
         registry.register(
             EngineRegistration(
                 engine_id="crm",
-                display_name="CRM Hub",
+                display_name="CRM Integration",
                 base_url=s.crm_webhook_url,
                 capabilities=[
                     "health_check",
-                    "leads_summary",
+                    "leads",
                     "notify",
                 ],
             )

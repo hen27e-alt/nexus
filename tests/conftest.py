@@ -11,10 +11,20 @@ from fastapi.testclient import TestClient
 # Set required env vars before any imports that call get_settings()
 os.environ.setdefault("NEXUS_AUTH_TOKEN", "test-token-nexus")
 os.environ.setdefault("LEONIDAS_BASE_URL", "http://127.0.0.1:8700")
+os.environ.setdefault("ZULA_BASE_URL", "http://127.0.0.1:4100")
+os.environ.setdefault("NEXUS_ENGINE_SECRET_ZOULA", "test-zula-engine-secret")
+os.environ.setdefault("NEXUS_ALLOW_PAID_ZULA_JOBS", "true")
 
 
 @pytest.fixture
 def app():
+    import nexus.backend.registry.engines as _eng_mod
+    _eng_mod._registry = None  # reset singleton so env changes from other tests don't leak
+    # Restore env vars that tests may have popped
+    os.environ["ZULA_BASE_URL"] = "http://127.0.0.1:4100"
+    os.environ["NEXUS_ENGINE_SECRET_ZOULA"] = "test-zula-engine-secret"
+    from nexus.backend.config import get_settings
+    get_settings.cache_clear()
     from nexus.backend.app import create_app
     return create_app()
 
