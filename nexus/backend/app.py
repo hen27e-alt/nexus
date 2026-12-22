@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from nexus.backend.routes import crm as crm_router
 from nexus.backend.routes import engines as engines_router
 from nexus.backend.routes import home_security as home_security_router
 from nexus.backend.routes import jobs as jobs_router
@@ -31,41 +32,82 @@ _STUDIO_PATH = pathlib.Path(
 ).expanduser().resolve()
 
 
-async def _health_probe_loop() -> None:
-    """Background task: probe LEONIDAS every 60 s and update registry."""
+async def _probe_leonidas(registry) -> None:
     from nexus.backend.clients.leonidas import (
-        LeonidasAuthError,
-        LeonidasUnavailableError,
-        get_leonidas_client,
+        LeonidasAuthError, LeonidasUnavailableError, get_leonidas_client,
     )
+    try:
+        async with get_leonidas_client() as client:
+            result = await client.health()
+            degraded = result.get("status") == "down"
+            registry.update_health("leonidas", healthy=not degraded, reachable=True, last_health=result)
+            logger.debug("LEONIDAS probe: %s", result.get("status"))
+    except LeonidasUnavailableError:
+        registry.update_health("leonidas", healthy=False, reachable=False)
+    except LeonidasAuthError:
+        registry.update_health("leonidas", healthy=False, reachable=True)
+        logger.warning("LEONIDAS auth error on probe")
+    except Exception as exc:
+        logger.debug("LEONIDAS probe error: %s", exc)
+
+
+async def _probe_alpha(registry) -> None:
+    from nexus.backend.clients.alpha import AlphaClient, AlphaError
+    try:
+        async with AlphaClient.from_settings() as client:
+            result = await client.health()
+            registry.update_health("alpha", healthy=result.get("status") == "ok", reachable=True, last_health=result)
+            logger.debug("ALPHA probe ok")
+    except AlphaError:
+        registry.update_health("alpha", healthy=False, reachable=False)
+    except Exception as exc:
+        logger.debug("ALPHA probe error: %s", exc)
+
+
+async def _probe_zula(registry) -> None:
+    from nexus.backend.clients.zula import ZulaClient, ZulaError
+    from nexus.backend.config import get_settings
+    if not get_settings().zula_base_url:
+        return
+    try:
+        async with ZulaClient.from_settings() as client:
+            result = await client.health()
+            registry.update_health("zula", healthy=result.get("status") == "ok", reachable=True, last_health=result)
+            logger.debug("ZULA probe ok")
+    except ZulaError:
+        registry.update_health("zula", healthy=False, reachable=False)
+    except Exception as exc:
+        logger.debug("ZULA probe error: %s", exc)
+
+
+
+async def _probe_crm(registry) -> None:
+    from nexus.backend.clients.crm import CrmDisabledError, CrmError, get_crm_client
+    try:
+        async with get_crm_client() as client:
+            result = await client.health()
+            registry.update_health("crm", healthy=result.get("ok") is True, reachable=True, last_health=result)
+            logger.debug("CRM probe ok")
+    except CrmDisabledError:
+        pass  # CRM not configured — skip silently
+    except CrmError:
+        registry.update_health("crm", healthy=False, reachable=False)
+    except Exception as exc:
+        logger.debug("CRM probe error: %s", exc)
+
+async def _health_probe_loop() -> None:
+    """Background task: probe all engines every 60 s and update registry."""
     from nexus.backend.registry.engines import get_registry
-
-    # Initial probe immediately on startup
     await asyncio.sleep(2)
-
     while True:
-        try:
-            async with get_leonidas_client() as client:
-                result = await client.health()
-                # "down" = degraded (e.g. Redis offline) but engine IS reachable
-                # "healthy" = all components OK; both mean ONLINE
-                degraded = result.get("status") == "down"
-                get_registry().update_health(
-                    "leonidas",
-                    healthy=not degraded,
-                    reachable=True,
-                    last_health=result,
-                )
-                logger.debug("LEONIDAS probe: %s", result.get("status"))
-        except LeonidasUnavailableError:
-            get_registry().update_health("leonidas", healthy=False, reachable=False)
-            logger.info("LEONIDAS unreachable (probe)")
-        except LeonidasAuthError:
-            get_registry().update_health("leonidas", healthy=False, reachable=True)
-            logger.warning("LEONIDAS auth error on probe")
-        except Exception as exc:
-            logger.debug("Probe error: %s", exc)
-
+        reg = get_registry()
+        await asyncio.gather(
+            _probe_leonidas(reg),
+            _probe_alpha(reg),
+            _probe_zula(reg),
+            _probe_crm(reg),
+            return_exceptions=True,
+        )
         await asyncio.sleep(_PROBE_INTERVAL_SECS)
 
 
@@ -83,6 +125,20 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    from nexus.backend.config import get_settings as _get_settings
+    _settings = _get_settings()
+
+    _prod_origins = [
+        "https://leonidas-studio-755ef.web.app",
+        "https://leonidas-studio-755ef.firebaseapp.com",
+    ]
+    _dev_origins = [
+        "http://127.0.0.1:7700", "http://localhost:7700",
+        "http://127.0.0.1:8700", "http://localhost:8700",
+        "http://127.0.0.1:3000", "http://localhost:3000",
+        *_prod_origins,
+    ]
+
     app = FastAPI(
         title="NEXUS Backend",
         description="Central orchestration layer for independent production platforms.",
@@ -92,20 +148,13 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            # Local development
-            "http://127.0.0.1:7700", "http://localhost:7700",
-            "http://127.0.0.1:8700", "http://localhost:8700",
-            "http://127.0.0.1:3000", "http://localhost:3000",
-            # Firebase hosted Studio
-            "https://leonidas-studio-755ef.web.app",
-            "https://leonidas-studio-755ef.firebaseapp.com",
-        ],
+        allow_origins=(_dev_origins if _settings.nexus_env == "development" else _prod_origins),
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=True,
     )
 
+    app.include_router(crm_router.router)
     app.include_router(engines_router.router)
     app.include_router(jobs_router.router)
     app.include_router(orchestration_router.router)

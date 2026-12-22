@@ -13,14 +13,16 @@ from nexus.backend.registry.engines import EngineRegistration, EngineRegistry, b
 def test_default_registry_has_independent_engines():
     reg = build_default_registry()
     assert reg.get("leonidas") is not None
-    assert reg.get("zula") is not None
+    assert reg.get("alpha") is not None
 
 
 def test_list_engines_returns_list():
     reg = build_default_registry()
     engines = reg.list_all()
     assert isinstance(engines, list)
-    assert {engine["engine_id"] for engine in engines} == {"leonidas", "zula"}
+    ids = {engine["engine_id"] for engine in engines}
+    assert "leonidas" in ids
+    assert "alpha" in ids
 
 
 def test_update_health():

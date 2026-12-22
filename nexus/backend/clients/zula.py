@@ -28,6 +28,8 @@ class ZulaRequestError(ZulaError):
 
 
 def _validate_base_url(base_url: str) -> str:
+    if not base_url:
+        return base_url  # empty = disabled
     parsed = urlsplit(base_url)
     if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
         raise ValueError("ZULA_BASE_URL must use an HTTP loopback address.")

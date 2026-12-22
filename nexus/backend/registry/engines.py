@@ -89,11 +89,12 @@ class EngineRegistry:
 
 
 def build_default_registry() -> EngineRegistry:
-    """Build the default registry with LEONIDAS pre-registered."""
+    """Build the default registry with all known engines pre-registered."""
     from nexus.backend.config import get_settings
 
     s = get_settings()
     registry = EngineRegistry()
+
     registry.register(
         EngineRegistration(
             engine_id="leonidas",
@@ -112,24 +113,59 @@ def build_default_registry() -> EngineRegistry:
             ],
         )
     )
+    # ALPHA — always registered (loopback default)
     registry.register(
         EngineRegistration(
-            engine_id="zula",
-            display_name="ZULA Creative Production Engine",
-            base_url=s.zula_base_url,
+            engine_id="alpha",
+            display_name="ALPHA AI Production Engine",
+            base_url=s.alpha_base_url,
             capabilities=[
                 "health_check",
                 "capabilities",
-                "creative.story",
-                "creative.scene",
-                "creative.character",
-                "creative.dialogue",
+                "tts",
+                "transcription",
                 "submit_job",
                 "get_job",
-                "cancel_queued_job",
             ],
         )
     )
+
+    # ZULA — optional, only when URL is configured
+    if s.zula_base_url:
+        registry.register(
+            EngineRegistration(
+                engine_id="zula",
+                display_name="ZULA Creative Production Engine",
+                base_url=s.zula_base_url,
+                capabilities=[
+                    "health_check",
+                    "capabilities",
+                    "creative.story",
+                    "creative.scene",
+                    "creative.character",
+                    "creative.dialogue",
+                    "submit_job",
+                    "get_job",
+                    "cancel_queued_job",
+                ],
+            )
+        )
+
+    # CRM — optional, only when webhook URL is configured
+    if s.crm_webhook_url:
+        registry.register(
+            EngineRegistration(
+                engine_id="crm",
+                display_name="CRM Integration",
+                base_url=s.crm_webhook_url,
+                capabilities=[
+                    "health_check",
+                    "leads",
+                    "notify",
+                ],
+            )
+        )
+
     return registry
 
 

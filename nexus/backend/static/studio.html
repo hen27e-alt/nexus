@@ -1,9 +1,13 @@
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090b10">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0A0A0B">
 <title>NEXUS — מרכז שליטה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#090b10;--panel:#11151e;--panel2:#151b26;--line:#252d3b;--muted:#8792a5;--text:#f3f6fb;--cyan:#62d8ee;--green:#59d69a;--amber:#f1bd66;--red:#f17f86}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -15%,#182c3b 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.55 Inter,"Segoe UI",Arial,sans-serif}
@@ -140,111 +144,155 @@ button,textarea{font:inherit}.shell{display:grid;grid-template-columns:250px 1fr
 </main>
 </div>
 
-<!-- ── Home security right panel ──────────────────────────────────────────── -->
-<aside class="sec-panel" id="secPanel">
- <div class="sec-title">
-  <h2>🏠 אבטחת בית</h2>
-  <button class="sec-refresh" id="secRefreshBtn" onclick="refreshSecurity()" title="רענן">↺</button>
- </div>
-
- <!-- Alarm status -->
- <div class="alarm-badge unknown" id="alarmBadge">בודק...</div>
- <div class="alarm-controls" id="alarmControls" style="display:none">
-  <button class="alarm-btn" onclick="armAlarm('arm_away')">מזוין חוץ</button>
-  <button class="alarm-btn" onclick="armAlarm('arm_home')">מזוין בית</button>
-  <button class="alarm-btn danger" onclick="armAlarm('disarm')">כיבוי</button>
- </div>
-
- <!-- Motion sensors -->
- <div class="sec-section">חיישני תנועה</div>
- <div id="sensorList"><div class="sensor-row" style="color:var(--muted);font-size:11px">טוען...</div></div>
-
- <!-- Cameras -->
- <div class="sec-section">מצלמות</div>
- <div id="cameraList"><div class="cam-row" style="color:var(--muted)">טוען...</div></div>
-
- <!-- Setup wizard (shown when not configured) -->
- <div class="setup-box" id="secSetup" style="display:none">
-  <h3>חיבור ל-Home Assistant</h3>
-  <p style="margin:0 0 10px">הכנס את כתובת השרת המקומי שלך</p>
-  <label style="font-size:10px;color:var(--muted)">כתובת Home Assistant</label>
-  <input type="text" id="haUrl" placeholder="http://192.168.1.x:8123">
-  <label style="font-size:10px;color:var(--muted)">Long-Lived Access Token</label>
-  <input type="password" id="haToken" placeholder="eyJ0eXAiO...">
-  <button class="setup-save" onclick="saveSecurityConfig()">שמור וחבר</button>
- </div>
-
- <div class="sec-updated" id="secUpdated"></div>
-</aside>
-
-<!-- Embedded platform overlay — slides in over the control center -->
-<div class="embed-overlay" id="embedOverlay" role="dialog" aria-modal="true">
- <div class="embed-bar">
-  <button class="embed-back" onclick="closeEmbed()"><span>◀</span> NEXUS</button>
-  <span class="embed-platform-name" id="embedTitle"></span>
-  <span class="embed-badge">NEXUS GATEWAY · פורט 7700</span>
- </div>
- <iframe class="embed-frame" id="embedFrame" src="" title="Platform Studio" allow="clipboard-write"></iframe>
+<!-- Overlay -->
+<div class="ov" id="ov">
+  <div class="ovbar">
+    <button class="ovback" onclick="closeOv()">← חזרה</button>
+    <span id="ovName" style="font-size:12px;font-weight:700;letter-spacing:.06em"></span>
+  </div>
+  <iframe class="ovframe" id="ovFrame" title="Platform" src="about:blank"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+    allow="fullscreen; clipboard-write"></iframe>
 </div>
 
 <script>
-const $=id=>document.getElementById(id);
-const names={
-  alpha:     ["A","ALPHA",      "אודיו, קולות, רדיו ופודקאסטים"],
-  zula:      ["Z","ZULA",       "יצירת תמונות, דמויות ווידאו"],
-  leonidas:  ["L","LEONIDAS",   "קומפוזיציה והפקת וידאו"],
-  notebooklm:["N","NOTEBOOKLM", "מחקר, מקורות וידע"],
-  elevenlabs:["E","ELEVENLABS", "יצירת קול ודיבוב"],
-  nexus:     ["N","NEXUS",      "מנהל המערכות המרכזי"]
+'use strict';
+const BASE = '';
+const EMETA = {
+  leonidas:{label:'LEONIDAS',desc:'הורדה ועריכת קליפים',port:8700},
+  zula:    {label:'ZULA',    desc:'עריכת וידאו AI',     port:5200},
+  alpha:   {label:'ALPHA',   desc:'סינתזת קול',          port:8101},
+  crm:     {label:'CRM',     desc:'ניהול לידים',         port:null},
 };
-// Platforms available as embedded views (served through NEXUS gateway)
-const platformUrls={leonidas:"/platforms/leonidas",alpha:"http://127.0.0.1:8101/"};
+const EURLS = {
+  leonidas:'http://127.0.0.1:8700',
+  zula:'http://localhost:5200',
+  alpha:'http://127.0.0.1:8101',
+  crm:'https://crm-fix.vercel.app',
+};
+function $i(id){return document.getElementById(id)}
+function txt(id,v){const e=$i(id);if(e)e.textContent=v}
+function tok(){return localStorage.getItem('nexus_token')||''}
 
-const evLog=[];
-function logEvent(title,detail){evLog.unshift({title,detail,time:new Date().toLocaleTimeString("he-IL")});evLog.splice(5);$("events").innerHTML=evLog.map(e=>'<div class="event"><span class="bullet"></span><div><b>'+esc(e.title)+'</b><small>'+esc(e.detail)+' · '+e.time+'</small></div></div>').join("")}
-function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function statusClass(s){return s==="online"?"online":s==="offline"?"offline":""}
-function statusText(p){if(p.status==="online")return"מחובר";if(p.status==="degraded")return"מחובר חלקית";if(p.status==="offline")return"לא זמין";if(p.status==="manual_only")return"זמין בתהליך ידני";if(p.status==="disabled_until_explicit_free_quota_configured")return"מושבת עד אימות מכסה חינמית";if(p.status==="configured")return"מוגדר · ממתין לבדיקת חיבור";return"טרם הוגדר חיבור"}
-
-function renderPlatforms(platforms,health){
- const list=platforms.map(p=>({...p,status:p.platform_id==="leonidas"?(health?.engines?.find(e=>e.engine_id==="leonidas")?.status||p.status):p.status}));
- $("platformCards").innerHTML=list.map(p=>{
-  const n=names[p.platform_id]||["•",p.display_name,p.platform_type];
-  const cls=statusClass(p.status);
-  const hasEmbed=!!platformUrls[p.platform_id];
-  const clickAttr=hasEmbed?' onclick="openPlatform(\''+p.platform_id+'\')"':'';
-  const openBtn=hasEmbed?'<button class="open-btn" onclick="event.stopPropagation();openPlatform(\''+p.platform_id+'\')">פתח Studio ›</button>':'';
-  return '<article class="platform'+(hasEmbed?' clickable':'')+'"'+clickAttr+'>'
-    +'<div class="picon">'+n[0]+'</div>'
-    +'<h3>'+esc(n[1])+'</h3>'
-    +'<p>'+esc(n[2])+'</p>'
-    +'<span class="status '+cls+'"><i></i>'+esc(statusText(p))+'</span>'
-    +openBtn+'</article>';
- }).join("");
- const online=list.filter(p=>p.status==="online"||p.status==="degraded").length;
- $("statPlatforms").textContent=list.length;
- $("statOnline").textContent=online;
- $("statCaps").textContent=new Set(list.flatMap(p=>p.capabilities||[])).size;
+async function api(path,opts={}){
+  const r=await fetch(BASE+path,{
+    headers:{'Authorization':`Bearer ${tok()}`,'Content-Type':'application/json',...(opts.headers||{})},
+    ...opts,
+  });
+  if(!r.ok)throw new Error(await r.text());
+  return r.json();
 }
 
-// ── Embedded platform overlay ────────────────────────────────────────────────
-function openPlatform(id){
- const url=platformUrls[id];if(!url)return;
- const n=names[id]||["","",id.toUpperCase()];
- $("embedTitle").textContent=n[1]+" Studio";
- $("embedFrame").src=url;
- $("embedOverlay").classList.add("open");
- document.body.style.overflow="hidden";
- logEvent("נפתחה פלטפורמה: "+n[1],"טוען דרך NEXUS Gateway");
+async function checkHealth(){
+  try{
+    const d=await api('/health');
+    const eng=d.engines||{};
+    const on=Object.values(eng).filter(e=>e.status==='online').length;
+    const tot=Object.keys(eng).length;
+    $i('sysPulse').className='dot ok';
+    txt('sysSt',`${on}/${tot} מנועים`);
+    $i('heroPulse').className='dot ok';
+    txt('heroSt',`${on} מנועים מחוברים`);
+    txt('stOnline',String(on));
+    $i('engCount').textContent=String(tot);
+    renderEngines(eng);
+    renderActivity(eng);
+  }catch{
+    $i('sysPulse').className='dot err';
+    txt('sysSt','לא מחובר');
+    $i('heroPulse').className='dot err';
+    txt('heroSt','לא מחובר');
+    renderEngines({});
+  }
 }
-function closeEmbed(){
- $("embedOverlay").classList.remove("open");
- document.body.style.overflow="";
- setTimeout(()=>{$("embedFrame").src=""},350);
- logEvent("חזרה למרכז השליטה","NEXUS Control Center");
+
+function renderEngines(eng){
+  $i('engGrid').innerHTML=['leonidas','zula','alpha','crm'].map(id=>{
+    const m=EMETA[id]||{label:id,desc:'',port:null};
+    const e=eng[id]||{};
+    const on=e.status==='online';
+    return `<div class="ec" data-e="${id}" onclick="openEngine('${id}')">
+      <div class="ei">${m.label[0]}</div>
+      <div class="en">${m.label}</div>
+      <div class="ed">${m.desc}</div>
+      <div class="es ${on?'online':'offline'}"><span class="dot"></span>${on?'מחובר':'לא פעיל'}</div>
+      ${m.port?`<div class="ep mono">:${m.port}</div>`:''}
+    </div>`;
+  }).join('');
 }
-document.addEventListener("keydown",e=>{
- if(e.key==="Escape"&&$("embedOverlay").classList.contains("open"))closeEmbed();
+
+function renderActivity(eng){
+  $i('actList').innerHTML=Object.entries(eng).map(([id,e])=>{
+    const m=EMETA[id]||{label:id};
+    return `<div class="ai"><span class="adot" style="background:${e.status==='online'?'var(--ok)':'var(--err)'}"></span>
+      <div><div class="at">${m.label}</div><div class="am">${e.status==='online'?'פעיל':'לא מחובר'}${e.last_check?` · ${new Date(e.last_check).toLocaleTimeString('he')}`:''}</div></div>
+    </div>`;
+  }).join('')||'<div style="color:var(--t3);font-size:11px">אין נתונים</div>';
+}
+
+async function sendIdea(){
+  const inp=$i('ideaIn'),btn=$i('sendBtn'),box=$i('rbox'),steps=$i('rsteps');
+  const text=inp.value.trim();if(!text)return;
+  btn.disabled=true;btn.textContent='שולח…';
+  box.classList.remove('show');steps.innerHTML='';
+  try{
+    const r=await api('/api/jobs',{method:'POST',body:JSON.stringify({prompt:text,engine:'leonidas'})});
+    const jid=r.job_id||r.id||'—';
+    $i('jobTag').textContent=`job: ${jid}`;$i('jobTag').style.display='inline-flex';
+    steps.innerHTML=`<div class="rstep"><div class="snum">1</div><div><div class="sname">המשימה נוצרה</div><div class="sdet mono" style="font-size:9px">${jid}</div></div></div>
+    <div class="rstep"><div class="snum">2</div><div><div class="sname">הועברה ל-LEONIDAS</div><div class="sdet">בתור לעיבוד</div></div></div>`;
+    box.classList.add('show');
+  }catch(e){
+    steps.innerHTML=`<div style="color:var(--err);font-size:11px">שגיאה: ${e.message.slice(0,100)}</div>`;
+    box.classList.add('show');
+  }finally{btn.disabled=false;btn.textContent='שלח ל-LEONIDAS ▸'}
+}
+function clearIdea(){$i('ideaIn').value='';$i('rbox').classList.remove('show');$i('jobTag').style.display='none'}
+
+function openEngine(id){
+  const url=EURLS[id];if(!url)return;
+  const m=EMETA[id]||{label:id};
+  txt('ovName',m.label);
+  $i('ovFrame').src=url;
+  $i('ov').classList.add('open');
+}
+function closeOv(){
+  $i('ov').classList.remove('open');
+  setTimeout(()=>{$i('ovFrame').src='about:blank'},280);
+}
+
+function loadSecurity(){
+  const base=$i('inspUrl').value.trim()||localStorage.getItem('nxInspUrl')||'http://127.0.0.1:7700';
+  fetch(`${base}/home-security/status`,{headers:{'Authorization':`Bearer ${tok()}`}})
+    .then(r=>r.json()).then(d=>{renderAlarm(d.alarm||{});renderSensors(d.sensors||[])})
+    .catch(()=>{$i('alarmBadge').className='abadge unknown';$i('alarmBadge').textContent='OFFLINE'});
+}
+function renderAlarm(a){
+  const b=$i('alarmBadge'),st=a.state||'unknown';
+  b.className='abadge '+(st.startsWith('armed')?'armed':st==='disarmed'?'disarmed':'unknown');
+  b.textContent=(st==='armed_home'?'ARMED HOME':st==='armed_away'?'ARMED AWAY':st==='disarmed'?'DISARMED':'UNKNOWN');
+}
+function renderSensors(s){
+  $i('sensors').innerHTML=s.length?s.map(x=>`<div class="srow"><span class="sdot ${x.state==='on'||x.state==='triggered'?'active':''}"></span>
+    <span class="sn">${x.friendly_name||x.entity_id}</span><span class="stype">${(x.entity_id||'').split('.')[0]||''}</span></div>`).join('')
+    :'<div class="srow" style="color:var(--t3)">אין חיישנים</div>';
+}
+function armAlarm(act){
+  const base=$i('inspUrl').value.trim()||localStorage.getItem('nxInspUrl')||'http://127.0.0.1:7700';
+  fetch(`${base}/home-security/alarm`,{method:'POST',headers:{'Authorization':`Bearer ${tok()}`,'Content-Type':'application/json'},body:JSON.stringify({action:act})})
+    .then(()=>setTimeout(loadSecurity,1200)).catch(()=>{});
+}
+function saveUrl(){
+  const v=$i('inspUrl').value.trim();
+  if(v){localStorage.setItem('nxInspUrl',v);loadSecurity()}
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  const sv=localStorage.getItem('nxInspUrl')||'';
+  if(sv)$i('inspUrl').value=sv;
+  txt('footTs',new Date().toLocaleString('he'));
+  checkHealth();loadSecurity();
+  setInterval(()=>{checkHealth();loadSecurity()},30000);
 });
 
 // ── Main data refresh ────────────────────────────────────────────────────────
@@ -462,4 +510,5 @@ function saveSecurityConfig(){
 refreshSecurity();
 setInterval(refreshSecurity,15000);
 </script>
-</body></html>
+</body>
+</html>
