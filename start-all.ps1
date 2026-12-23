@@ -38,12 +38,17 @@ if (Test-Path "C:\zula\docker-compose.yml") {
     Write-Host "  -> http://localhost:4100  |  Web: http://localhost:5200" -ForegroundColor Green
 } else { Write-Host "  [SKIP] C:\zula not found" -ForegroundColor DarkYellow }
 
-# 3. ALPHA (Docker)
+# 3. ALPHA (native uvicorn via start-alpha.cmd)
 Write-Host "[3/4] ALPHA..." -ForegroundColor Yellow
-if (Test-Path "C:\alpha\docker-compose.yml") {
+if (Test-Path "C:\alpha\start-alpha.cmd") {
     Push-Location C:\alpha
     git pull origin main --quiet 2>$null
-    docker compose up -d 2>&1 | Select-String "Started|Running|Healthy|Error|failed" | Write-Host
+    # Kill old ALPHA if running
+    netstat -ano 2>$null | findstr ":8101 " | ForEach-Object {
+        $p = ($_ -split '\s+')[-1]
+        if ($p -match '^\d+$' -and $p -ne '0') { Stop-Process -Id ([int]$p) -Force -ErrorAction SilentlyContinue }
+    }
+    Start-Process cmd -ArgumentList "/c", "C:\alpha\start-alpha.cmd"
     Pop-Location
     Write-Host "  -> http://localhost:8101/health" -ForegroundColor Green
 } else { Write-Host "  [SKIP] C:\alpha not found" -ForegroundColor DarkYellow }
