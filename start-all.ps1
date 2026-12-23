@@ -40,18 +40,20 @@ if (Test-Path "C:\zula\docker-compose.yml") {
 
 # 3. ALPHA (native uvicorn via start-alpha.cmd)
 Write-Host "[3/4] ALPHA..." -ForegroundColor Yellow
-if (Test-Path "C:\alpha\start-alpha.cmd") {
-    Push-Location C:\alpha
-    git pull origin main --quiet 2>$null
+$ALPHA_DIR = if (Test-Path "C:\Users\Admin\alpha\start-alpha.cmd") { "C:\Users\Admin\alpha" } elseif (Test-Path "C:\alpha\start-alpha.cmd") { "C:\alpha" } else { $null }
+if ($ALPHA_DIR) {
+    Push-Location $ALPHA_DIR
+    git pull origin work/alpha-foundation-audit --quiet 2>$null
     # Kill old ALPHA if running
     netstat -ano 2>$null | findstr ":8101 " | ForEach-Object {
         $p = ($_ -split '\s+')[-1]
         if ($p -match '^\d+$' -and $p -ne '0') { Stop-Process -Id ([int]$p) -Force -ErrorAction SilentlyContinue }
     }
-    Start-Process cmd -ArgumentList "/c", "C:\alpha\start-alpha.cmd"
+    $alphaEnv = if ($env:OPENAI_API_KEY) { "`$env:OPENAI_API_KEY='$env:OPENAI_API_KEY'; " } else { "" }
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", "${alphaEnv}Set-Location '$ALPHA_DIR'; .\start-alpha.cmd"
     Pop-Location
     Write-Host "  -> http://localhost:8101/health" -ForegroundColor Green
-} else { Write-Host "  [SKIP] C:\alpha not found" -ForegroundColor DarkYellow }
+} else { Write-Host "  [SKIP] ALPHA not found at C:\Users\Admin\alpha or C:\alpha" -ForegroundColor DarkYellow }
 
 # 4. NEXUS (uvicorn)
 Write-Host "[4/4] NEXUS..." -ForegroundColor Yellow
