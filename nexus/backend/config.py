@@ -53,7 +53,7 @@ class Settings(BaseSettings):
             raise ValueError("ZULA_BASE_URL must not contain credentials, query, or fragment.")
         return value.rstrip("/")
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore", "populate_by_name": True}
 
     def __repr__(self) -> str:
         return (
