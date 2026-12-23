@@ -17,12 +17,7 @@ from nexus.backend.clients.leonidas import (
     get_leonidas_client,
 )
 from nexus.backend.registry.engines import get_registry
-from nexus.backend.clients.zula import (
-    ZulaAuthError,
-    ZulaUnavailableError,
-    ZulaRequestError,
-    get_zula_client,
-)
+from nexus.backend.config import get_settings
 
 router = APIRouter(prefix="/engines", tags=["engines"])
 logger = logging.getLogger(__name__)
@@ -55,21 +50,21 @@ async def get_engine(engine_id: str = Path(...)):
 async def engine_health(engine_id: str = Path(...)):
     """Proxy GET /health from the target engine."""
     _engine_or_404(engine_id)
-    if engine_id == "zula":
-        async with get_zula_client() as client:
-            try:
-                result = await client.health()
-                get_registry().update_health(engine_id, result.get("status") == "ok", last_health=result)
-                return result
-            except ZulaUnavailableError as exc:
-                get_registry().update_health(engine_id, False, reachable=False)
-                raise HTTPException(status_code=503, detail=str(exc)) from exc
-            except ZulaAuthError as exc:
-                get_registry().update_health(engine_id, False, reachable=True)
-                raise HTTPException(status_code=502, detail=str(exc)) from exc
-            except ZulaRequestError as exc:
-                get_registry().update_health(engine_id, False, reachable=True)
-                raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    # ZOULA health proxy
+    if engine_id == "zoula":
+        s = get_settings()
+        import httpx
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.get(f"{s.zoula_base_url}/health")
+                data = r.json()
+                get_registry().update_health(engine_id, r.status_code == 200, reachable=True, last_health=data)
+                return data
+        except Exception as exc:
+            get_registry().update_health(engine_id, False, reachable=False)
+            raise HTTPException(status_code=503, detail=f"ZOULA unreachable: {exc}") from exc
+
     if engine_id != "leonidas":
         raise HTTPException(status_code=501, detail="Engine not supported yet.")
 
@@ -105,21 +100,6 @@ async def engine_diagnostics(engine_id: str = Path(...)):
 async def engine_capabilities(engine_id: str = Path(...)):
     """Proxy GET /capabilities from the target engine."""
     _engine_or_404(engine_id)
-    if engine_id == "zula":
-        async with get_zula_client() as client:
-            try:
-                result = await client.capabilities()
-                declared = result.get("capabilities", [])
-                if isinstance(declared, list):
-                    ids = [item.get("id") for item in declared if isinstance(item, dict) and isinstance(item.get("id"), str)]
-                    get_registry().update_capabilities(engine_id, ids)
-                return result
-            except ZulaUnavailableError as exc:
-                raise HTTPException(status_code=503, detail=str(exc)) from exc
-            except ZulaAuthError as exc:
-                raise HTTPException(status_code=502, detail=str(exc)) from exc
-            except ZulaRequestError as exc:
-                raise HTTPException(status_code=502, detail=str(exc)) from exc
     if engine_id != "leonidas":
         raise HTTPException(status_code=501, detail="Engine not supported yet.")
 
