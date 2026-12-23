@@ -17,32 +17,25 @@ class Settings(BaseSettings):
     leonidas_base_url: str = "http://127.0.0.1:8700"
     leonidas_timeout: float = 30.0
 
-    # ── ZULA connection (independent engine; explicit service identity) ─────
-    zula_base_url: str = "http://127.0.0.1:4100"
-    zula_engine_token: str = Field(default="", validation_alias=AliasChoices("NEXUS_ENGINE_SECRET_ZOULA", "ZULA_ENGINE_TOKEN"))
-    zula_timeout: float = 10.0
-
-    # ── Durable NEXUS orchestration jobs ────────────────────────────────────
-    nexus_jobs_db_path: str = "./data/nexus-jobs.sqlite3"
-    # ZULA currently may call paid OpenAI/Gemini providers; keep dispatch disabled by default.
-    nexus_allow_paid_zula_jobs: bool = False
-
     # ── Shared auth token ────────────────────────────────────────────────────
-    # Same value must be set on LEONIDAS side as NEXUS_AUTH_TOKEN.
-    # Fail-fast: Pydantic will raise ValidationError at import if not set.
     nexus_auth_token: str
 
+    # ── Orchestration jobs ───────────────────────────────────────────────────
+    nexus_jobs_db_path: str = "./data/nexus-jobs.sqlite3"
+    nexus_allow_paid_zula_jobs: bool = False
+
     # ── CRM connection ───────────────────────────────────────────────────────
-    crm_webhook_url: str = ""       # https://<region>-<project>.cloudfunctions.net/nexusWebhook
+    crm_webhook_url: str = ""
     crm_timeout: float = 15.0
 
     # ── ALPHA connection ─────────────────────────────────────────────────────
     alpha_base_url: str = "http://127.0.0.1:8101"
-    alpha_api_token: str = ""       # ALPHA_API_TOKEN — empty = public health only
+    alpha_api_token: str = ""
     alpha_timeout: float = 15.0
 
     # ── ZULA connection ──────────────────────────────────────────────────────
-    zula_base_url: str = ""         # http://127.0.0.1:4100 — empty = disabled
+    zula_base_url: str = "http://127.0.0.1:4100"
+    zula_engine_token: str = Field(default="", validation_alias=AliasChoices("NEXUS_ENGINE_SECRET_ZOULA", "ZULA_ENGINE_TOKEN"))
     zula_timeout: float = 15.0
 
     # ── NEXUS backend server ─────────────────────────────────────────────────

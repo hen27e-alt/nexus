@@ -177,7 +177,7 @@ class TestEngineRegistry:
         assert "leonidas" in ids
         assert "alpha" in ids
         assert "crm" not in ids
-        assert "zula" not in ids
+        assert "zula" in ids  # ZULA has a default URL — always registered
 
     def test_zula_registered_when_url_set(self):
         os.environ["ZULA_BASE_URL"] = "http://127.0.0.1:4100"
