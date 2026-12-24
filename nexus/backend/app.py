@@ -8,7 +8,7 @@ import os
 import pathlib
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
@@ -173,15 +173,27 @@ def create_app() -> FastAPI:
     async def root():
         return {"service": "NEXUS Backend", "version": "0.2.0", "status": "ok"}
 
+    @app.get("/local-token", include_in_schema=False)
+    async def local_token(request: Request):
+        """Return the auth token for localhost callers only (auto-login)."""
+        import os
+        host = request.client.host if request.client else ""
+        if host not in ("127.0.0.1", "::1", "localhost"):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "localhost only"}, status_code=403)
+        return {"token": os.environ.get("NEXUS_AUTH_TOKEN", get_settings().nexus_auth_token)}
+
     @app.get("/health", tags=["system"])
     async def health():
         from nexus.backend.registry.engines import get_registry
         reg = get_registry()
-        engines = reg.list_all()
+        engines_list = reg.list_all()
+        # Return as dict keyed by engine_id so the studio JS can do eng['leonidas']
+        engines_dict = {e["engine_id"]: e for e in engines_list}
         return {
             "status": "ok",
-            "engines_registered": len(engines),
-            "engines": engines,
+            "engines_registered": len(engines_list),
+            "engines": engines_dict,
         }
 
     # Studio-native proxy: registered AFTER /health so NEXUS /health takes priority

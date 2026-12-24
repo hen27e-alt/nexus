@@ -287,7 +287,16 @@ function saveUrl(){
   if(v){localStorage.setItem('nxInspUrl',v);loadSecurity()}
 }
 
-document.addEventListener('DOMContentLoaded',()=>{
+async function autoLogin(){
+  if(localStorage.getItem('nexus_token')) return;
+  try{
+    const r=await fetch('/local-token',{cache:'no-store'});
+    if(r.ok){const d=await r.json();if(d.token){localStorage.setItem('nexus_token',d.token);}}
+  }catch(_){}
+}
+
+document.addEventListener('DOMContentLoaded',async()=>{
+  await autoLogin();
   const sv=localStorage.getItem('nxInspUrl')||'';
   if(sv)$i('inspUrl').value=sv;
   txt('footTs',new Date().toLocaleString('he'));
