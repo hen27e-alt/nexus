@@ -1,16 +1,16 @@
-# start-all.ps1 - Run from C:\nexus with: .\start-all.ps1
-# NEXUS הוא שער יחיד — http://localhost:7700/studio
+﻿# start-all.ps1 - Run from C:\nexus with: .\start-all.ps1
+# NEXUS single gateway — http://localhost:7700/studio
 $ErrorActionPreference = "Continue"
 $Root = $PSScriptRoot
 
-# ── יצירת טוקן משותף אוטומטית ───────────────────────────────────────────────
+# -- Generate shared token automatically
 $Bytes = New-Object byte[] 48
 $Rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try { $Rng.GetBytes($Bytes) } finally { $Rng.Dispose() }
 $TOKEN = [Convert]::ToBase64String($Bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $ZULA_SECRET = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 42 | % {[char]$_})
 
-# כתוב .env ל-NEXUS (כולל כל הסרוויסים)
+# Write .env for NEXUS (all services)
 @(
     "NEXUS_AUTH_TOKEN=$TOKEN",
     "NEXUS_HOST=127.0.0.1",
@@ -22,7 +22,7 @@ $ZULA_SECRET = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 42 | %
     "NEXUS_JOBS_DB_PATH=./data/nexus-jobs.sqlite3",
     "NEXUS_ALLOW_PAID_ZULA_JOBS=false"
 ) | Set-Content -Encoding UTF8 "$Root\.env"
-Write-Host "[TOKEN] טוקן חדש נוצר ונשמר ב-.env" -ForegroundColor Green
+Write-Host "[TOKEN] New token generated and saved to .env" -ForegroundColor Green
 
 Write-Host "" 
 Write-Host "=======================================" -ForegroundColor Cyan
@@ -35,11 +35,11 @@ Write-Host "[1/4] LEONIDAS..." -ForegroundColor Yellow
 if (Test-Path "C:\leonidas\docker-compose.yml") {
     Push-Location C:\leonidas
     git pull origin main --quiet 2>$null
-    # העבר את הטוקן ל-LEONIDAS
+    # Write token to LEONIDAS .env
     @("NEXUS_AUTH_TOKEN=$TOKEN") | Set-Content -Encoding UTF8 "C:\leonidas\.env"
     docker compose up -d 2>&1 | Select-String "Started|Running|Healthy|Error|failed" | Write-Host
     Pop-Location
-    Write-Host "  -> LEONIDAS (פנימי): http://localhost:8700/health" -ForegroundColor DarkGray
+    Write-Host "  -> LEONIDAS (internal): http://localhost:8700/health" -ForegroundColor DarkGray
 } else { Write-Host "  [SKIP] C:\leonidas not found" -ForegroundColor DarkYellow }
 
 # 2. ZULA (Docker)
@@ -47,7 +47,7 @@ Write-Host "[2/4] ZULA..." -ForegroundColor Yellow
 if (Test-Path "C:\zula\docker-compose.yml") {
     Push-Location C:\zula
     git pull origin main --quiet 2>$null
-    # עדכן את הסוד ב-ZULA .env
+    # Update ZULA secret in .env
     if (Test-Path "C:\zula\.env") {
         $zulaContent = Get-Content "C:\zula\.env"
         if ($zulaContent -match "NEXUS_ENGINE_SECRET_ZOULA") {
@@ -58,7 +58,7 @@ if (Test-Path "C:\zula\docker-compose.yml") {
     }
     docker compose up -d 2>&1 | Select-String "Started|Running|Healthy|Error|failed" | Write-Host
     Pop-Location
-    Write-Host "  -> ZULA (פנימי): http://localhost:4100/health" -ForegroundColor DarkGray
+    Write-Host "  -> ZULA (internal): http://localhost:4100/health" -ForegroundColor DarkGray
 } else { Write-Host "  [SKIP] C:\zula not found" -ForegroundColor DarkYellow }
 
 # 3. ALPHA (native uvicorn via start-alpha.cmd)
@@ -99,7 +99,7 @@ $nexusEnv += "`$env:NEXUS_JOBS_DB_PATH='./data/nexus-jobs.sqlite3'; "
 $nexusEnv += "`$env:NEXUS_ALLOW_PAID_ZULA_JOBS='false'; "
 $nexusCmd = "Set-Location '$Root'; $nexusEnv uvicorn nexus.backend.app:app --host 127.0.0.1 --port 7700"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $nexusCmd
-Write-Host "  -> NEXUS השער היחיד: http://localhost:7700" -ForegroundColor Green
+Write-Host "  -> NEXUS single gateway: http://localhost:7700" -ForegroundColor Green
 
 # Health check
 Write-Host ""
@@ -107,7 +107,7 @@ Write-Host "Waiting 20 seconds..." -ForegroundColor DarkCyan
 Start-Sleep 20
 
 Write-Host ""
-Write-Host "===== בדיקת חיים =====" -ForegroundColor Cyan
+Write-Host "===== Health Check =====" -ForegroundColor Cyan
 $headers = @{Authorization = "Bearer $TOKEN"}
 @(
     @{Name="LEONIDAS"; URL="http://localhost:8700/health"},
@@ -119,13 +119,13 @@ $headers = @{Authorization = "Bearer $TOKEN"}
         $s = ((Invoke-WebRequest $_.URL -Headers $headers -UseBasicParsing -TimeoutSec 5).Content | ConvertFrom-Json).status
         Write-Host "  $($_.Name)  OK  [$s]" -ForegroundColor Green
     } catch {
-        Write-Host "  $($_.Name)  לא מגיב" -ForegroundColor Red
+        Write-Host "  $($_.Name)  FAIL" -ForegroundColor Red
     }
 }
 Write-Host ""
 Write-Host "============================================" -ForegroundColor Cyan
-Write-Host "  כניסה: http://localhost:7700/studio" -ForegroundColor Green
-Write-Host "  (טוקן חדש הועתק ללוח)" -ForegroundColor Yellow
+Write-Host "  Open: http://localhost:7700/studio" -ForegroundColor Green
+Write-Host "  (New token copied to clipboard)" -ForegroundColor Yellow
 Write-Host "============================================" -ForegroundColor Cyan
 try { Set-Clipboard -Value $TOKEN } catch {}
 Start-Process "http://localhost:7700/studio"
