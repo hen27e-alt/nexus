@@ -88,13 +88,16 @@ Push-Location $PSScriptRoot
 git pull origin main --quiet 2>$null
 pip install -e ".[dev]" -q 2>$null
 Pop-Location
-$nexusCmd = @"
-Set-Location '$Root'
-Get-Content '$Root\.env' | ForEach-Object {
-    if (`$_ -match '^([^#=]+)=(.*)$') { [System.Environment]::SetEnvironmentVariable(`$Matches[1].Trim(), `$Matches[2].Trim(), 'Process') }
-}
-uvicorn nexus.backend.app:app --host 127.0.0.1 --port 7700
-"@
+$nexusEnv  = "`$env:NEXUS_AUTH_TOKEN='$TOKEN'; "
+$nexusEnv += "`$env:NEXUS_HOST='127.0.0.1'; "
+$nexusEnv += "`$env:NEXUS_PORT='7700'; "
+$nexusEnv += "`$env:LEONIDAS_BASE_URL='http://127.0.0.1:8700'; "
+$nexusEnv += "`$env:ZULA_BASE_URL='http://127.0.0.1:4100'; "
+$nexusEnv += "`$env:ALPHA_BASE_URL='http://127.0.0.1:8101'; "
+$nexusEnv += "`$env:NEXUS_ENGINE_SECRET_ZOULA='$ZULA_SECRET'; "
+$nexusEnv += "`$env:NEXUS_JOBS_DB_PATH='./data/nexus-jobs.sqlite3'; "
+$nexusEnv += "`$env:NEXUS_ALLOW_PAID_ZULA_JOBS='false'; "
+$nexusCmd = "Set-Location '$Root'; $nexusEnv uvicorn nexus.backend.app:app --host 127.0.0.1 --port 7700"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $nexusCmd
 Write-Host "  -> NEXUS השער היחיד: http://localhost:7700" -ForegroundColor Green
 
