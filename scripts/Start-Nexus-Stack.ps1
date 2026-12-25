@@ -100,7 +100,8 @@ if (Test-Path $AlphaDir) {
 $ZulaLog = Join-Path $Root "zula-server.log"
 $ZulaServer = Join-Path $ZulaDir "apps\api\dist\server.js"
 if ((Test-Path $ZulaDir) -and (Test-Path $ZulaServer)) {
-    $NodeExe = (Get-Command node -ErrorAction SilentlyContinue)?.Source
+    $NodeCmd = Get-Command node -ErrorAction SilentlyContinue
+    $NodeExe = if ($NodeCmd) { $NodeCmd.Source } else { $null }
     if ($NodeExe) {
         $ZulaProc = Start-Process -FilePath $NodeExe `
             -ArgumentList @($ZulaServer) `
