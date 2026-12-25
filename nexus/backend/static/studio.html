@@ -340,6 +340,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   if(sv)$i('inspUrl').value=sv;
   txt('footTs',new Date().toLocaleString('he'));
   checkHealth();loadSecurity();
+  refresh();
   setInterval(()=>{checkHealth();loadSecurity()},30000);
 });
 
@@ -378,7 +379,7 @@ $("planBtn").addEventListener("click",async()=>{
  }catch(e){$("planStatus").textContent="לא ניתן ליצור תוכנית: "+e.message;logEvent("יצירת התוכנית נכשלה",e.message)}
  finally{btn.disabled=false;btn.textContent="✦ נתח את הרעיון ובנה תוכנית"}
 });
-refresh();setInterval(refresh,10000);
+setInterval(refresh,10000);
 
 // ── Durable NEXUS Jobs ───────────────────────────────────────────────────────
 const JOB_STATUS_HE={
