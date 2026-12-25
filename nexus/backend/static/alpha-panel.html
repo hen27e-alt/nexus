@@ -1,0 +1,102 @@
+<!doctype html><html lang="he" dir="rtl">
+<head><meta charset="utf-8"><title>ALPHA — מנוע קול</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#0c0f16;color:#c4ceda;min-height:100vh;padding:32px}
+h1{color:#fff;font-size:22px;letter-spacing:2px;margin-bottom:4px}
+.sub{color:#647084;font-size:12px;margin-bottom:28px}
+.card{background:#111720;border:1px solid #1e2d3d;border-radius:14px;padding:22px;margin-bottom:16px}
+.card h2{font-size:13px;letter-spacing:1.4px;color:#9cecff;margin-bottom:14px;text-transform:uppercase}
+textarea{width:100%;min-height:100px;background:#0c1119;border:1px solid #1e2d3d;border-radius:10px;color:#edf3fa;padding:12px;font-size:14px;resize:vertical;outline:none;font-family:inherit}
+textarea:focus{border-color:#4c9db4}
+select,input[type=range]{background:#0c1119;border:1px solid #1e2d3d;border-radius:8px;color:#c4ceda;padding:8px 12px;font-size:13px;width:100%}
+label{font-size:11px;color:#647084;display:block;margin-bottom:5px;margin-top:12px}
+.row{display:flex;gap:12px;align-items:flex-end}
+.row>div{flex:1}
+button.primary{background:linear-gradient(100deg,#5ac9df,#72e0d0);color:#071116;border:0;border-radius:10px;padding:11px 20px;font-weight:800;cursor:pointer;font-size:14px;width:100%;margin-top:14px}
+button.primary:disabled{opacity:.5;cursor:wait}
+.status{font-size:12px;color:#647084;margin-top:10px;min-height:18px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#30b878;margin-left:6px;box-shadow:0 0 8px #30b878}
+audio{width:100%;margin-top:12px;border-radius:8px}
+.health{display:flex;gap:8px;align-items:center;font-size:12px}
+</style>
+</head>
+<body>
+<div class="health"><span class="dot"></span><span id="healthTxt">בודק חיבור...</span></div>
+<br>
+<h1>ALPHA</h1>
+<p class="sub">מנוע סינתזת קול · Text-to-Speech</p>
+
+<div class="card">
+  <h2>סינתזת קול</h2>
+  <label>טקסט לסינתזה</label>
+  <textarea id="ttsText" placeholder="הכנס טקסט כאן...">שלום, אני ALPHA — מנוע הקול של NEXUS.</textarea>
+  <div class="row">
+    <div>
+      <label>קול</label>
+      <select id="voice"><option value="alloy">Alloy</option><option value="echo">Echo</option><option value="fable">Fable</option><option value="onyx">Onyx</option><option value="nova">Nova</option><option value="shimmer">Shimmer</option></select>
+    </div>
+    <div>
+      <label>מהירות</label>
+      <select id="speed"><option value="0.75">איטי</option><option value="1.0" selected>רגיל</option><option value="1.25">מהיר</option><option value="1.5">מהיר מאוד</option></select>
+    </div>
+  </div>
+  <button class="primary" id="genBtn" onclick="generate()">▶ צור קובץ קול</button>
+  <div class="status" id="status"></div>
+  <audio id="player" controls hidden></audio>
+</div>
+
+<div class="card">
+  <h2>סטטוס מנוע</h2>
+  <div id="healthData" style="font-size:12px;color:#647084">טוען...</div>
+</div>
+
+<script>
+const BASE = '/alpha';
+
+async function checkHealth(){
+  try{
+    const r = await fetch(BASE+'/health');
+    const d = await r.json();
+    document.getElementById('healthTxt').textContent = 'ALPHA מחובר · ' + (d.version||d.status||'OK');
+    document.getElementById('healthData').innerHTML = '<pre style="color:#9cecff;font-size:11px">'+JSON.stringify(d,null,2)+'</pre>';
+  }catch(e){
+    document.getElementById('healthTxt').textContent = 'ALPHA לא מחובר';
+    document.querySelector('.dot').style.background='#e05252';
+    document.getElementById('healthData').textContent = 'לא ניתן להגיע ל-ALPHA. וודא שהמנוע רץ.';
+  }
+}
+
+async function generate(){
+  const text = document.getElementById('ttsText').value.trim();
+  if(!text){document.getElementById('status').textContent='יש להכניס טקסט.';return}
+  const btn = document.getElementById('genBtn');
+  btn.disabled=true; btn.textContent='מייצר...';
+  document.getElementById('status').textContent='שולח ל-ALPHA...';
+  document.getElementById('player').hidden=true;
+  try{
+    const r = await fetch(BASE+'/tts',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        text,
+        voice: document.getElementById('voice').value,
+        speed: parseFloat(document.getElementById('speed').value),
+      })
+    });
+    if(!r.ok){const e=await r.json();throw new Error(e.detail||'שגיאה')}
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const player = document.getElementById('player');
+    player.src=url; player.hidden=false; player.play();
+    document.getElementById('status').textContent='הקובץ מוכן ✓';
+  }catch(e){
+    document.getElementById('status').textContent='שגיאה: '+e.message;
+  }finally{
+    btn.disabled=false; btn.textContent='▶ צור קובץ קול';
+  }
+}
+
+checkHealth();
+</script>
+</body></html>

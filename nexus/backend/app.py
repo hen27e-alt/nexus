@@ -171,10 +171,19 @@ def create_app() -> FastAPI:
     app.include_router(engine_proxy_router.router)
 
     # ── Studio UI served from NEXUS at /studio ───────────────────────────────
+    _STATIC = pathlib.Path(__file__).resolve().parent / "static"
+
     if _STUDIO_PATH.exists():
         @app.get("/studio", include_in_schema=False)
         async def studio():
             return FileResponse(str(_STUDIO_PATH), media_type="text/html")
+
+    # ── Engine panel UIs ─────────────────────────────────────────────────────
+    _ALPHA_PANEL = _STATIC / "alpha-panel.html"
+    if _ALPHA_PANEL.exists():
+        @app.get("/alpha-ui", include_in_schema=False)
+        async def alpha_ui():
+            return FileResponse(str(_ALPHA_PANEL), media_type="text/html")
 
     @app.get("/", include_in_schema=False)
     async def root():
