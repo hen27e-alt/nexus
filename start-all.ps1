@@ -63,15 +63,14 @@ if (Test-Path $ALPHA_DIR) {
 # -- 3. ZULA API (4100)
 Write-Host "[3/4] Starting ZULA..." -ForegroundColor Yellow
 $ZULA_DIR = "C:\Users\Admin\zula"
-if (Test-Path "$ZULA_DIR\apps\api\dist\server.js") {
-    $zulaCmd = "Set-Location '$ZULA_DIR\apps\api'; node dist/server.js"
+if (Test-Path $ZULA_DIR) {
+    # Always build web + api to ensure dist is fresh
+    $zulaCmd = "Set-Location '$ZULA_DIR'; " +
+               "if (-not (Test-Path 'apps\api\dist\server.js')) { pnpm --filter @zula/api build }; " +
+               "if (-not (Test-Path 'apps\web\dist\index.html')) { pnpm --filter @zula/web build }; " +
+               "Set-Location 'apps\api'; node dist/server.js"
     Start-Process powershell -ArgumentList "-NoExit", "-Command", $zulaCmd
-    Write-Host "  -> http://localhost:4100" -ForegroundColor DarkGray
-} elseif (Test-Path $ZULA_DIR) {
-    # Build first if dist missing
-    $zulaBuildCmd = "Set-Location '$ZULA_DIR'; pnpm --filter @zula/api build; Set-Location 'apps\api'; node dist/server.js"
-    Start-Process powershell -ArgumentList "-NoExit", "-Command", $zulaBuildCmd
-    Write-Host "  -> Building ZULA API first, then starting on http://localhost:4100" -ForegroundColor DarkGray
+    Write-Host "  -> ZULA API: http://localhost:4100  Web: http://localhost:5200" -ForegroundColor DarkGray
 } else {
     Write-Host "  [SKIP] $ZULA_DIR not found" -ForegroundColor DarkYellow
 }
