@@ -2,38 +2,50 @@
 
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # ── LEONIDAS connection ──────────────────────────────────────────────────
-    # Hard-coded loopback default; no dynamic URL from callers (SSRF prevention).
-    leonidas_base_url: str = "http://127.0.0.1:8700"
-    leonidas_timeout: float = 30.0
-
-    # ── ZOULA connection ─────────────────────────────────────────────────────
-    zoula_base_url: str = "http://127.0.0.1:4100"
-    zoula_timeout: float = 30.0
-
     # ── Shared auth token ────────────────────────────────────────────────────
-    # Same value must be set on LEONIDAS side as NEXUS_AUTH_TOKEN.
-    # Fail-fast: Pydantic will raise ValidationError at import if not set.
     nexus_auth_token: str
 
     # ── NEXUS backend server ─────────────────────────────────────────────────
     nexus_host: str = "127.0.0.1"
     nexus_port: int = 7700
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    # ── LEONIDAS connection ──────────────────────────────────────────────────
+    leonidas_base_url: str = "http://127.0.0.1:8700"
+    leonidas_timeout: float = 30.0
+
+    # ── ZULA connection ──────────────────────────────────────────────────────
+    zula_base_url: str = "http://127.0.0.1:4100"
+    zula_timeout: float = 30.0
+
+    # ── ALPHA connection ─────────────────────────────────────────────────────
+    alpha_base_url: str = "http://127.0.0.1:8101"
+    alpha_timeout: float = 30.0
+
+    # ── Jobs DB ──────────────────────────────────────────────────────────────
+    nexus_jobs_db_path: str = "./data/nexus-jobs.sqlite3"
+
+    # ── Feature flags ────────────────────────────────────────────────────────
+    nexus_allow_paid_zula_jobs: bool = False
+
+    # ── Legacy / extra fields (ignored gracefully) ───────────────────────────
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",          # never crash on unknown .env keys
+    )
 
     def __repr__(self) -> str:
-        # Never expose token in repr/str
         return (
-            f"Settings(leonidas_base_url={self.leonidas_base_url!r}, "
-            f"nexus_auth_token=<redacted>, nexus_port={self.nexus_port})"
+            f"Settings(leonidas={self.leonidas_base_url!r}, "
+            f"zula={self.zula_base_url!r}, "
+            f"alpha={self.alpha_base_url!r}, "
+            f"nexus_port={self.nexus_port})"
         )
 
 
