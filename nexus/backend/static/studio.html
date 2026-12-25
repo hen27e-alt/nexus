@@ -575,28 +575,34 @@ refreshSecurity();
 setInterval(refreshSecurity,15000);
 
 // ── Firebase Backup (nexus-2f4bc) ────────────────────────────────────────────
+const _FB_DEFAULT = {
+  apiKey:"AIzaSyCZumjMLLnr1Cjg7r1Nt0PXwswsnSBgg1o",
+  authDomain:"nexus-2f4bc.firebaseapp.com",
+  projectId:"nexus-2f4bc",
+  storageBucket:"nexus-2f4bc.firebasestorage.app",
+  messagingSenderId:"405385224321",
+  appId:"1:405385224321:web:d56625f726874e25f16d80",
+  measurementId:"G-5T8MHS8G6Y",
+};
 let _db = null;
 async function initFirebase(){
   try{
-    const r = await fetch('/nexus/firebase-config');
-    const cfg = await r.json();
-    if(!cfg.enabled) return;
-    // Load Firebase SDK dynamically
+    // Try backend config first; fall back to embedded defaults
+    let cfg = _FB_DEFAULT;
+    try{
+      const r = await fetch('/nexus/firebase-config');
+      const bc = await r.json();
+      if(bc.enabled) cfg = {..._FB_DEFAULT, ...bc};
+    }catch(_){}
     const {initializeApp} = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
     const {getFirestore,collection,addDoc,serverTimestamp} = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-    const app = initializeApp({
-      apiKey: cfg.apiKey, authDomain: cfg.authDomain,
-      projectId: cfg.projectId, storageBucket: cfg.storageBucket,
-      messagingSenderId: cfg.messagingSenderId, appId: cfg.appId,
-    });
+    const app = initializeApp(cfg);
     _db = getFirestore(app);
     console.info('[NEXUS] Firebase connected — nexus-2f4bc');
-    // Log session start
     await addDoc(collection(_db,'nexus_events'),{
       type:'session_start', ts: serverTimestamp(),
       hostname: location.hostname, ua: navigator.userAgent.slice(0,80),
     });
-    // Patch logEvent to also write to Firestore
     const _orig = window._logEventOrig || logEvent;
     window._logEventOrig = _orig;
     window.logEvent = async function(title, detail){
@@ -607,7 +613,6 @@ async function initFirebase(){
     logEvent('Firebase מחובר', 'גיבוי ל-nexus-2f4bc פעיל');
   } catch(e){ console.warn('[NEXUS] Firebase init skipped:', e.message); }
 }
-// Init Firebase after page is ready (non-blocking)
 setTimeout(initFirebase, 2000);
 </script>
 </body>
