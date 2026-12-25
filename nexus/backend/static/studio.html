@@ -346,10 +346,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
 // ── Main data refresh ────────────────────────────────────────────────────────
 async function refresh(){
  try{
+  const ah={'Authorization':`Bearer ${tok()}`};
   const [h,p,c]=await Promise.all([
-   fetch("/health",{cache:"no-store"}),
-   fetch("/orchestrator/platforms",{cache:"no-store"}),
-   fetch("/orchestrator/capabilities",{cache:"no-store"})
+   fetch("/health",{cache:"no-store",headers:ah}),
+   fetch("/orchestrator/platforms",{cache:"no-store",headers:ah}),
+   fetch("/orchestrator/capabilities",{cache:"no-store",headers:ah})
   ]);
   if(!h.ok||!p.ok||!c.ok)throw new Error("השרת החזיר שגיאה");
   const health=await h.json(),platformData=await p.json(),caps=await c.json();
