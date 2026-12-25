@@ -259,8 +259,12 @@ function renderPlatforms(platforms, health){
 }
 
 function openPlatform(id){
-  const url=EURLS[id];
-  if(url)window.open(url,'_blank');
+  const url=EURLS[id];if(!url)return;
+  const m=EMETA[id]||{label:id,external:false};
+  if(m.external){window.open(url,'_blank');return;}
+  txt('ovName',m.label);
+  $i('ovFrame').src=url;
+  $i('ov').classList.add('open');
 }
 
 function renderActivity(eng){
@@ -569,6 +573,42 @@ function saveSecurityConfig(){
 
 refreshSecurity();
 setInterval(refreshSecurity,15000);
+
+// ── Firebase Backup (nexus-2f4bc) ────────────────────────────────────────────
+let _db = null;
+async function initFirebase(){
+  try{
+    const r = await fetch('/nexus/firebase-config');
+    const cfg = await r.json();
+    if(!cfg.enabled) return;
+    // Load Firebase SDK dynamically
+    const {initializeApp} = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+    const {getFirestore,collection,addDoc,serverTimestamp} = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+    const app = initializeApp({
+      apiKey: cfg.apiKey, authDomain: cfg.authDomain,
+      projectId: cfg.projectId, storageBucket: cfg.storageBucket,
+      messagingSenderId: cfg.messagingSenderId, appId: cfg.appId,
+    });
+    _db = getFirestore(app);
+    console.info('[NEXUS] Firebase connected — nexus-2f4bc');
+    // Log session start
+    await addDoc(collection(_db,'nexus_events'),{
+      type:'session_start', ts: serverTimestamp(),
+      hostname: location.hostname, ua: navigator.userAgent.slice(0,80),
+    });
+    // Patch logEvent to also write to Firestore
+    const _orig = window._logEventOrig || logEvent;
+    window._logEventOrig = _orig;
+    window.logEvent = async function(title, detail){
+      _orig(title, detail);
+      if(!_db) return;
+      try{ await addDoc(collection(_db,'nexus_events'),{type:'ui_event',title,detail:detail||'',ts:serverTimestamp()}); }catch(_){}
+    };
+    logEvent('Firebase מחובר', 'גיבוי ל-nexus-2f4bc פעיל');
+  } catch(e){ console.warn('[NEXUS] Firebase init skipped:', e.message); }
+}
+// Init Firebase after page is ready (non-blocking)
+setTimeout(initFirebase, 2000);
 </script>
 </body>
 </html>

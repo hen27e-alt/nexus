@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     alpha_app_dir: str = ""
     zula_app_dir: str = ""
 
+    # ── Firebase (nexus-2f4bc project) ──────────────────────────────────────
+    firebase_api_key: str = ""
+    firebase_auth_domain: str = "nexus-2f4bc.firebaseapp.com"
+    firebase_project_id: str = "nexus-2f4bc"
+    firebase_storage_bucket: str = "nexus-2f4bc.firebasestorage.app"
+    firebase_messaging_sender_id: str = "405385224321"
+    firebase_app_id: str = ""
+
     # ── Feature flags ────────────────────────────────────────────────────────
     nexus_env: str = "production"
     nexus_allow_paid_zula_jobs: bool = False

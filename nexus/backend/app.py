@@ -191,6 +191,23 @@ def create_app() -> FastAPI:
         from nexus.backend.config import get_settings as _gs
         return {"token": os.environ.get("NEXUS_AUTH_TOKEN") or _gs().nexus_auth_token}
 
+    @app.get("/nexus/firebase-config", include_in_schema=False)
+    async def firebase_config():
+        """Serve Firebase public config to the studio frontend."""
+        from nexus.backend.config import get_settings as _gs
+        s = _gs()
+        if not s.firebase_api_key:
+            return {"enabled": False}
+        return {
+            "enabled": True,
+            "apiKey": s.firebase_api_key,
+            "authDomain": s.firebase_auth_domain,
+            "projectId": s.firebase_project_id,
+            "storageBucket": s.firebase_storage_bucket,
+            "messagingSenderId": s.firebase_messaging_sender_id,
+            "appId": s.firebase_app_id,
+        }
+
     @app.get("/health", tags=["system"])
     async def health():
         from nexus.backend.registry.engines import get_registry
