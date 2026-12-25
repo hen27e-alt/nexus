@@ -49,7 +49,7 @@ class PlatformRegistry:
         # Derive configuration state from the same validated URL that adapters
         # will use. A present-but-rejected remote URL must not appear configured.
         alpha_url = self._local_url("ALPHA_BASE_URL", "http://127.0.0.1:8101")
-        zula_url = self._local_url("ZULA_BASE_URL")
+        zula_url = self._local_url("ZULA_BASE_URL", "http://127.0.0.1:4100")
         leonidas_url = self._local_url("LEONIDAS_BASE_URL", "http://127.0.0.1:8700")
         definitions = [
             Platform("alpha", "ALPHA Audio Platform", "local_engine", "http_api",
