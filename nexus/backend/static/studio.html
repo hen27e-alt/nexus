@@ -225,6 +225,39 @@ function renderEngines(eng){
   }).join('');
 }
 
+function renderPlatforms(platforms, health){
+  const el=document.getElementById('platformCards');
+  if(!el)return;
+  const ids=['leonidas','zula','alpha','crm','byond'];
+  el.innerHTML=ids.map(id=>{
+    const m=EMETA[id]||{label:id,desc:'',port:null,external:false};
+    const url=EURLS[id]||'#';
+    // find matching platform from API data
+    const p=platforms.find(x=>x.platform_id===id||x.platform_id===id.replace('crm','crm_fix').replace('byond','byond_intima'))||{};
+    const on=m.external?true:(p.status==='configured'||p.status==='online'||Object.keys(p).length===0?null:false)!==false;
+    const statusLabel=m.external?'אתר חי':(on?'מחובר':'לא פעיל');
+    const statusClass=m.external?'online':(on?'online':'offline');
+    return `<article class="platform clickable" onclick="openPlatform('${id}')">
+      <div class="picon">${m.label[0]}</div>
+      <h3>${m.label}</h3>
+      <p>${m.desc}</p>
+      <span class="status ${statusClass}"><i></i> ${statusLabel}</span>
+      <button class="open-btn">פתח ${m.label} ▸</button>
+    </article>`;
+  }).join('');
+  // update stats
+  const onlineCount=ids.filter(id=>EMETA[id]&&(EMETA[id].external||platforms.some(p=>p.platform_id===id))).length;
+  const statP=document.getElementById('statPlatforms');
+  const statO=document.getElementById('statOnline');
+  if(statP)statP.textContent=ids.length;
+  if(statO)statO.textContent=ids.filter(id=>EMETA[id]&&EMETA[id].external).length+' חיים';
+}
+
+function openPlatform(id){
+  const url=EURLS[id];
+  if(url)window.open(url,'_blank');
+}
+
 function renderActivity(eng){
   $i('actList').innerHTML=Object.entries(eng).map(([id,e])=>{
     const m=EMETA[id]||{label:id};
