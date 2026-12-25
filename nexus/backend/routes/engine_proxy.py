@@ -77,15 +77,27 @@ async def _proxy(request: Request, service: str, path: str) -> Response:
         raise HTTPException(status_code=503, detail=f"{service} is not reachable.")
 
 
+@router.api_route("/leonidas", methods=_METHODS, include_in_schema=False)
+async def leonidas_proxy_root(request: Request):
+    return await _proxy(request, "leonidas", "")
+
 @router.api_route("/leonidas/{path:path}", methods=_METHODS, include_in_schema=False)
 async def leonidas_proxy(request: Request, path: str):
     return await _proxy(request, "leonidas", path)
 
 
+@router.api_route("/alpha", methods=_METHODS, include_in_schema=False)
+async def alpha_proxy_root(request: Request):
+    return await _proxy(request, "alpha", "")
+
 @router.api_route("/alpha/{path:path}", methods=_METHODS, include_in_schema=False)
 async def alpha_proxy(request: Request, path: str):
     return await _proxy(request, "alpha", path)
 
+
+@router.api_route("/zula", methods=_METHODS, include_in_schema=False)
+async def zula_proxy_root(request: Request):
+    return await _proxy(request, "zula", "")
 
 @router.api_route("/zula/{path:path}", methods=_METHODS, include_in_schema=False)
 async def zula_proxy(request: Request, path: str):

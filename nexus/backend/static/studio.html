@@ -144,13 +144,14 @@ button,textarea{font:inherit}.shell{display:grid;grid-template-columns:250px 1fr
 </main>
 </div>
 
-<!-- Overlay -->
-<div class="ov" id="ov">
-  <div class="ovbar">
-    <button class="ovback" onclick="closeOv()">← חזרה</button>
-    <span id="ovName" style="font-size:12px;font-weight:700;letter-spacing:.06em"></span>
+<!-- Platform embed overlay -->
+<div class="embed-overlay" id="ov">
+  <div class="embed-bar">
+    <button class="embed-back" onclick="closeOv()">← חזרה ל-NEXUS</button>
+    <span class="embed-platform-name" id="ovName"></span>
+    <span class="embed-badge">NEXUS STUDIO</span>
   </div>
-  <iframe class="ovframe" id="ovFrame" title="Platform" src="about:blank"
+  <iframe class="embed-frame" id="ovFrame" title="Platform" src="about:blank"
     sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
     allow="fullscreen; clipboard-write"></iframe>
 </div>
@@ -423,9 +424,7 @@ function renderJobs(jobs){
 }
 async function refreshJobs(){
  try{
-  const r=await fetch("/orchestrator/local/jobs",{cache:"no-store"});
-  if(!r.ok)throw new Error("HTTP "+r.status);
-  const data=await r.json();renderJobs(data.jobs||[]);
+  const data=await api("/orchestrator/local/jobs");renderJobs(data.jobs||[]);
  }catch(e){$("jobList").innerHTML='<div class="job-empty">לא ניתן לטעון עבודות: '+esc(e.message)+'</div>'}
 }
 async function createNexusJob(){
