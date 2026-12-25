@@ -39,8 +39,10 @@ class AlphaClient:
     @classmethod
     def from_settings(cls) -> "AlphaClient":
         from nexus.backend.config import get_settings
+        from nexus.backend.services.manager import get_live_url
         s = get_settings()
-        return cls(base_url=s.alpha_base_url, token=s.alpha_api_token, timeout=s.alpha_timeout)
+        base_url = get_live_url("alpha") or s.alpha_base_url
+        return cls(base_url=base_url, token=s.alpha_api_token, timeout=s.alpha_timeout)
 
     async def __aenter__(self) -> "AlphaClient":
         headers: dict[str, str] = {}

@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     # ── Jobs DB ──────────────────────────────────────────────────────────────
     nexus_jobs_db_path: str = "./data/nexus-jobs.sqlite3"
 
+    # ── Service tokens (optional — engines work without them) ────────────────
+    alpha_api_token: str = ""
+    zula_engine_token: str = ""
+
+    # ── App directories (set → ServiceManager starts the engine automatically) ─
+    leonidas_app_dir: str = ""
+    alpha_app_dir: str = ""
+    zula_app_dir: str = ""
+
     # ── Feature flags ────────────────────────────────────────────────────────
     nexus_env: str = "production"
     nexus_allow_paid_zula_jobs: bool = False

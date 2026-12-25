@@ -159,16 +159,17 @@ button,textarea{font:inherit}.shell{display:grid;grid-template-columns:250px 1fr
 'use strict';
 const BASE = '';
 const EMETA = {
-  leonidas:{label:'LEONIDAS',    desc:'הורדה ועריכת קליפים',      port:8700, external:false},
-  zula:    {label:'ZULA',        desc:'עריכת וידאו AI',            port:5200, external:false},
-  alpha:   {label:'ALPHA',       desc:'סינתזת קול',                port:8101, external:false},
+  leonidas:{label:'LEONIDAS',    desc:'הורדה ועריכת קליפים',      port:null, external:false},
+  zula:    {label:'ZULA',        desc:'עריכת וידאו AI',            port:null, external:false},
+  alpha:   {label:'ALPHA',       desc:'סינתזת קול',                port:null, external:false},
   crm:     {label:'CRM-FIX',     desc:'ניהול פרויקטים וסושיאל',   port:null, external:true},
   byond:   {label:'BYOND INTIMA',desc:'חוויות לזוגות · AI guide',  port:null, external:true},
 };
+/* All local engines are proxied through NEXUS at port 7700 */
 const EURLS = {
-  leonidas:'http://127.0.0.1:8700/studio',
-  zula:'http://localhost:5200',
-  alpha:'http://127.0.0.1:8101',
+  leonidas:'http://127.0.0.1:7700/leonidas/studio',
+  zula:'http://127.0.0.1:7700/zula',
+  alpha:'http://127.0.0.1:7700/alpha',
   crm:'https://crm-fix.vercel.app',
   byond:'https://byondintima-d1d4e.web.app',
 };

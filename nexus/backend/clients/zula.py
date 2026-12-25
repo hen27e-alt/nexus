@@ -141,10 +141,12 @@ class ZulaClient:
 @asynccontextmanager
 async def get_zula_client() -> AsyncIterator[ZulaClient]:
     from nexus.backend.config import get_settings
+    from nexus.backend.services.manager import get_live_url
 
     settings = get_settings()
+    base_url = get_live_url("zula") or settings.zula_base_url
     client = ZulaClient(
-        base_url=settings.zula_base_url,
+        base_url=base_url,
         token=settings.zula_engine_token,
         timeout=settings.zula_timeout,
     )

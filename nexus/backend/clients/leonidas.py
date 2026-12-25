@@ -60,9 +60,11 @@ class LeonidasClient:
     @classmethod
     def from_settings(cls) -> "LeonidasClient":
         from nexus.backend.config import get_settings
+        from nexus.backend.services.manager import get_live_url
         s = get_settings()
+        base_url = get_live_url("leonidas") or s.leonidas_base_url
         return cls(
-            base_url=s.leonidas_base_url,
+            base_url=base_url,
             token=s.nexus_auth_token,
             timeout=s.leonidas_timeout,
         )

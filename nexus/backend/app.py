@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from nexus.backend.routes import crm as crm_router
+from nexus.backend.routes import engine_proxy as engine_proxy_router
 from nexus.backend.routes import engines as engines_router
 from nexus.backend.routes import home_security as home_security_router
 from nexus.backend.routes import jobs as jobs_router
@@ -114,14 +115,18 @@ async def _health_probe_loop() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from nexus.backend.config import get_settings
+    from nexus.backend.services.manager import init_manager
     s = get_settings()
     logger.info("NEXUS backend starting on port %d", s.nexus_port)
-    logger.info("LEONIDAS base URL: %s", s.leonidas_base_url)
+
+    manager = init_manager()
+    await manager.start_all(s)
 
     task = asyncio.create_task(_health_probe_loop())
     yield
     task.cancel()
-    logger.info("NEXUS backend shutting down.")
+    await manager.stop_all()
+    logger.info("NEXUS backend shut down.")
 
 
 def create_app() -> FastAPI:
@@ -162,6 +167,8 @@ def create_app() -> FastAPI:
     app.include_router(orchestration_jobs_router.local_router)
     app.include_router(home_security_router.router)
     app.include_router(platform_proxy_router.router)
+    # Engine proxy — /leonidas/*, /alpha/*, /zula/* forwarded to managed services
+    app.include_router(engine_proxy_router.router)
 
     # ── Studio UI served from NEXUS at /studio ───────────────────────────────
     if _STUDIO_PATH.exists():
