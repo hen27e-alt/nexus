@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     nexus_jobs_db_path: str = "./data/nexus-jobs.sqlite3"
 
     # ── Feature flags ────────────────────────────────────────────────────────
+    nexus_env: str = "production"
     nexus_allow_paid_zula_jobs: bool = False
 
     # ── Legacy / extra fields (ignored gracefully) ───────────────────────────
