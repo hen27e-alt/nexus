@@ -159,14 +159,14 @@ button,textarea{font:inherit}.shell{display:grid;grid-template-columns:250px 1fr
 'use strict';
 const BASE = '';
 const EMETA = {
-  leonidas:{label:'LEONIDAS',    desc:'הורדה ועריכת קליפים',      port:8700},
-  zula:    {label:'ZULA',        desc:'עריכת וידאו AI',            port:5200},
-  alpha:   {label:'ALPHA',       desc:'סינתזת קול',                port:8101},
-  crm:     {label:'CRM-FIX',     desc:'ניהול פרויקטים וסושיאל',   port:null},
-  byond:   {label:'BYOND INTIMA',desc:'חוויות לזוגות · AI guide',  port:null},
+  leonidas:{label:'LEONIDAS',    desc:'הורדה ועריכת קליפים',      port:8700, external:false},
+  zula:    {label:'ZULA',        desc:'עריכת וידאו AI',            port:5200, external:false},
+  alpha:   {label:'ALPHA',       desc:'סינתזת קול',                port:8101, external:false},
+  crm:     {label:'CRM-FIX',     desc:'ניהול פרויקטים וסושיאל',   port:null, external:true},
+  byond:   {label:'BYOND INTIMA',desc:'חוויות לזוגות · AI guide',  port:null, external:true},
 };
 const EURLS = {
-  leonidas:'http://127.0.0.1:8700',
+  leonidas:'http://127.0.0.1:8700/studio',
   zula:'http://localhost:5200',
   alpha:'http://127.0.0.1:8101',
   crm:'https://crm-fix.vercel.app',
@@ -210,15 +210,17 @@ async function checkHealth(){
 
 function renderEngines(eng){
   $i('engGrid').innerHTML=['leonidas','zula','alpha','crm','byond'].map(id=>{
-    const m=EMETA[id]||{label:id,desc:'',port:null};
+    const m=EMETA[id]||{label:id,desc:'',port:null,external:false};
     const e=eng[id]||{};
-    const on=e.status==='online';
+    // External web apps (CRM, BYOND) are always "online" — they're live hosted sites
+    const on = m.external ? true : e.status==='online';
+    const label = m.external ? 'אתר חי' : (on?'מחובר':'לא פעיל');
     return `<div class="ec" data-e="${id}" onclick="openEngine('${id}')">
       <div class="ei">${m.label[0]}</div>
       <div class="en">${m.label}</div>
       <div class="ed">${m.desc}</div>
-      <div class="es ${on?'online':'offline'}"><span class="dot"></span>${on?'מחובר':'לא פעיל'}</div>
-      ${m.port?`<div class="ep mono">:${m.port}</div>`:''}
+      <div class="es ${on?'online':'offline'}"><span class="dot"></span>${label}</div>
+      ${m.port?`<div class="ep mono">:${m.port}</div>`:'<div class="ep mono">web</div>'}
     </div>`;
   }).join('');
 }
@@ -253,7 +255,9 @@ function clearIdea(){$i('ideaIn').value='';$i('rbox').classList.remove('show');$
 
 function openEngine(id){
   const url=EURLS[id];if(!url)return;
-  const m=EMETA[id]||{label:id};
+  const m=EMETA[id]||{label:id,external:false};
+  // External web apps can't be iframed (X-Frame-Options) — open in new tab
+  if(m.external){window.open(url,'_blank');return;}
   txt('ovName',m.label);
   $i('ovFrame').src=url;
   $i('ov').classList.add('open');
