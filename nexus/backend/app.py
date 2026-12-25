@@ -203,3 +203,15 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
+
+def main() -> None:
+    import uvicorn
+    from nexus.backend.config import get_settings
+    s = get_settings()
+    uvicorn.run(
+        "nexus.backend.app:app",
+        host=s.nexus_host,
+        port=s.nexus_port,
+        reload=False,
+    )
