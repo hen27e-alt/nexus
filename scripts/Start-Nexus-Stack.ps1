@@ -81,7 +81,41 @@ foreach ($OwnPid in $Owners) {
     }
 }
 
-# --- Start NEXUS (manages LEONIDAS, ALPHA and ZULA internally) ---
+# --- Start ALPHA (port 8101) ---
+$AlphaLog = Join-Path $Root "alpha-server.log"
+if (Test-Path $AlphaDir) {
+    $AlphaPython = Join-Path $AlphaDir ".venv\Scripts\python.exe"
+    if (-not (Test-Path $AlphaPython)) { $AlphaPython = $Python }
+    $AlphaProc = Start-Process -FilePath $AlphaPython `
+        -ArgumentList @("-m","uvicorn","alpha_engine.main:app","--host","127.0.0.1","--port","8101","--log-level","warning") `
+        -WorkingDirectory $AlphaDir `
+        -PassThru -WindowStyle Hidden `
+        -RedirectStandardOutput $AlphaLog `
+        -RedirectStandardError  ($AlphaLog + ".err")
+    Start-Sleep -Seconds 2
+    Write-Host "  ALPHA started (PID $($AlphaProc.Id)) -> :8101" -ForegroundColor DarkCyan
+}
+
+# --- Start ZULA API (port 4100) ---
+$ZulaLog = Join-Path $Root "zula-server.log"
+$ZulaServer = Join-Path $ZulaDir "apps\api\dist\server.js"
+if ((Test-Path $ZulaDir) -and (Test-Path $ZulaServer)) {
+    $NodeExe = (Get-Command node -ErrorAction SilentlyContinue)?.Source
+    if ($NodeExe) {
+        $ZulaProc = Start-Process -FilePath $NodeExe `
+            -ArgumentList @($ZulaServer) `
+            -WorkingDirectory (Join-Path $ZulaDir "apps\api") `
+            -PassThru -WindowStyle Hidden `
+            -RedirectStandardOutput $ZulaLog `
+            -RedirectStandardError  ($ZulaLog + ".err")
+        Start-Sleep -Seconds 2
+        Write-Host "  ZULA started (PID $($ZulaProc.Id)) -> :4100" -ForegroundColor DarkCyan
+    } else {
+        Write-Host "  ZULA skipped: node not found in PATH" -ForegroundColor DarkYellow
+    }
+}
+
+# --- Start NEXUS ---
 $Log   = Join-Path $Root "nexus-server.log"
 $Nexus = Start-Process -FilePath $Python `
            -ArgumentList @("-m","uvicorn","nexus.backend.app:app","--host","127.0.0.1","--port","7700") `

@@ -74,7 +74,19 @@ async def _proxy(request: Request, service: str, path: str) -> Response:
         )
     except (httpx.ConnectError, httpx.TimeoutException) as exc:
         logger.warning("[engine-proxy] %s unreachable: %s", service, exc)
-        raise HTTPException(status_code=503, detail=f"{service} is not reachable.")
+        html = f"""<!doctype html><html lang="he" dir="rtl">
+<head><meta charset="utf-8"><title>{service.upper()} — לא פעיל</title>
+<style>body{{font-family:system-ui,sans-serif;background:#0c0f16;color:#aab4c4;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;flex-direction:column;gap:16px}}
+h1{{color:#fff;font-size:22px;margin:0}}.icon{{font-size:52px}}.hint{{font-size:13px;color:#647084;text-align:center;max-width:340px;line-height:1.6}}
+.cmd{{background:#111720;border:1px solid #274454;border-radius:10px;padding:12px 18px;font-family:monospace;font-size:12px;color:#9cecff;margin-top:4px}}</style>
+</head><body>
+<div class="icon">⚡</div>
+<h1>{service.upper()} לא מחובר</h1>
+<p class="hint">המנוע לא רץ כרגע. הפעל אותו ואז רענן.</p>
+<div class="cmd">cd C:\\Users\\Admin\\{service}<br>{"pnpm --filter @zula/api start" if service=="zula" else "uvicorn " + service + "_engine.main:app --reload"}</div>
+</body></html>"""
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse(content=html, status_code=503)
 
 
 @router.api_route("/leonidas", methods=_METHODS, include_in_schema=False)
