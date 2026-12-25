@@ -177,6 +177,8 @@ function $i(id){return document.getElementById(id)}
 const $ = id => document.getElementById(id);
 function txt(id,v){const e=$i(id);if(e)e.textContent=v}
 function tok(){return localStorage.getItem('nexus_token')||''}
+function esc(s){const d=document.createElement('div');d.textContent=String(s??'');return d.innerHTML}
+function logEvent(title,detail){const el=$i('actList');if(!el)return;const item=document.createElement('div');item.className='act-item';item.innerHTML='<strong>'+esc(title)+'</strong> <small>'+esc(detail||'')+'</small>';el.prepend(item)}
 
 async function api(path,opts={}){
   const r=await fetch(BASE+path,{
@@ -193,24 +195,25 @@ async function checkHealth(){
     const eng=d.engines||{};
     const on=Object.values(eng).filter(e=>e.status==='online').length;
     const tot=Object.keys(eng).length;
-    $i('sysPulse').className='dot ok';
+    if($i('sysPulse'))$i('sysPulse').className='dot ok';
     txt('sysSt',`${on}/${tot} מנועים`);
-    $i('heroPulse').className='dot ok';
+    if($i('heroPulse'))$i('heroPulse').className='dot ok';
     txt('heroSt',`${on} מנועים מחוברים`);
     txt('stOnline',String(on));
-    $i('engCount').textContent=String(tot);
+    if($i('engCount'))$i('engCount').textContent=String(tot);
     renderEngines(eng);
     renderActivity(eng);
   }catch{
-    $i('sysPulse').className='dot err';
+    if($i('sysPulse'))$i('sysPulse').className='dot err';
     txt('sysSt','לא מחובר');
-    $i('heroPulse').className='dot err';
+    if($i('heroPulse'))$i('heroPulse').className='dot err';
     txt('heroSt','לא מחובר');
     renderEngines({});
   }
 }
 
 function renderEngines(eng){
+  if(!$i('engGrid'))return;
   $i('engGrid').innerHTML=['leonidas','zula','alpha','crm','byond'].map(id=>{
     const m=EMETA[id]||{label:id,desc:'',port:null,external:false};
     const e=eng[id]||{};
@@ -303,28 +306,33 @@ function closeOv(){
 }
 
 function loadSecurity(){
-  const base=$i('inspUrl').value.trim()||localStorage.getItem('nxInspUrl')||'http://127.0.0.1:7700';
+  const inp=$i('inspUrl');
+  const base=(inp?inp.value.trim():'')||localStorage.getItem('nxInspUrl')||'http://127.0.0.1:7700';
   fetch(`${base}/home-security/status`,{headers:{'Authorization':`Bearer ${tok()}`}})
     .then(r=>r.json()).then(d=>{renderAlarm(d.alarm||{});renderSensors(d.sensors||[])})
-    .catch(()=>{$i('alarmBadge').className='abadge unknown';$i('alarmBadge').textContent='OFFLINE'});
+    .catch(()=>{if($i('alarmBadge')){$i('alarmBadge').className='abadge unknown';$i('alarmBadge').textContent='OFFLINE'}});
 }
 function renderAlarm(a){
-  const b=$i('alarmBadge'),st=a.state||'unknown';
+  const b=$i('alarmBadge');if(!b)return;
+  const st=a.state||'unknown';
   b.className='abadge '+(st.startsWith('armed')?'armed':st==='disarmed'?'disarmed':'unknown');
   b.textContent=(st==='armed_home'?'ARMED HOME':st==='armed_away'?'ARMED AWAY':st==='disarmed'?'DISARMED':'UNKNOWN');
 }
 function renderSensors(s){
+  if(!$i('sensors'))return;
   $i('sensors').innerHTML=s.length?s.map(x=>`<div class="srow"><span class="sdot ${x.state==='on'||x.state==='triggered'?'active':''}"></span>
     <span class="sn">${x.friendly_name||x.entity_id}</span><span class="stype">${(x.entity_id||'').split('.')[0]||''}</span></div>`).join('')
     :'<div class="srow" style="color:var(--t3)">אין חיישנים</div>';
 }
 function armAlarm(act){
-  const base=$i('inspUrl').value.trim()||localStorage.getItem('nxInspUrl')||'http://127.0.0.1:7700';
+  const inp=$i('inspUrl');
+  const base=(inp?inp.value.trim():'')||localStorage.getItem('nxInspUrl')||'http://127.0.0.1:7700';
   fetch(`${base}/home-security/alarm`,{method:'POST',headers:{'Authorization':`Bearer ${tok()}`,'Content-Type':'application/json'},body:JSON.stringify({action:act})})
     .then(()=>setTimeout(loadSecurity,1200)).catch(()=>{});
 }
 function saveUrl(){
-  const v=$i('inspUrl').value.trim();
+  const inp=$i('inspUrl');if(!inp)return;
+  const v=inp.value.trim();
   if(v){localStorage.setItem('nxInspUrl',v);loadSecurity()}
 }
 
@@ -338,7 +346,7 @@ async function autoLogin(){
 document.addEventListener('DOMContentLoaded',async()=>{
   await autoLogin();
   const sv=localStorage.getItem('nxInspUrl')||'';
-  if(sv)$i('inspUrl').value=sv;
+  if(sv&&$i('inspUrl'))$i('inspUrl').value=sv;
   txt('footTs',new Date().toLocaleString('he'));
   checkHealth();loadSecurity();
   refresh();
@@ -367,7 +375,7 @@ async function refresh(){
   $("statPlatforms").textContent="—";$("statOnline").textContent="—";
  }
 }
-$("planBtn").addEventListener("click",async()=>{
+if($("planBtn"))$("planBtn").addEventListener("click",async()=>{
  const idea=$("idea").value.trim();if(idea.length<5){$("planStatus").textContent="כתוב רעיון קצר כדי להתחיל.";return}
  const btn=$("planBtn");btn.disabled=true;btn.textContent="מנתח את הרעיון...";$("planStatus").textContent="בונה תוכנית עבודה...";
  try{
@@ -379,7 +387,7 @@ $("planBtn").addEventListener("click",async()=>{
   logEvent("נבנתה תוכנית הפקה חדשה",data.steps.length+" שלבים · ללא חיוב חיצוני");
  }catch(e){$("planStatus").textContent="לא ניתן ליצור תוכנית: "+e.message;logEvent("יצירת התוכנית נכשלה",e.message)}
  finally{btn.disabled=false;btn.textContent="✦ נתח את הרעיון ובנה תוכנית"}
-});
+});  // end planBtn
 setInterval(refresh,10000);
 
 // ── Durable NEXUS Jobs ───────────────────────────────────────────────────────
@@ -428,9 +436,9 @@ async function createNexusJob(){
  }catch(e){$("jobStatus").textContent="יצירת העבודה נכשלה: "+e.message}
  finally{btn.disabled=false;btn.textContent="＋ צור עבודה"}
 }
-$("createJobBtn").addEventListener("click",createNexusJob);
-$("refreshJobsBtn").addEventListener("click",refreshJobs);
-$("jobList").addEventListener("click",async event=>{
+if($("createJobBtn"))$("createJobBtn").addEventListener("click",createNexusJob);
+if($("refreshJobsBtn"))$("refreshJobsBtn").addEventListener("click",refreshJobs);
+if($("jobList"))$("jobList").addEventListener("click",async event=>{
  const btn=event.target.closest("button[data-action]");if(!btn)return;
  const id=btn.dataset.id,action=btn.dataset.action;
  btn.disabled=true;
@@ -474,6 +482,7 @@ const SENSOR_TYPE_HE={motion:"תנועה",contact:"דלת/חלון"};
 
 async function refreshSecurity(){
  const btn=$("secRefreshBtn");
+ if(!btn)return;
  btn.style.opacity=".4";
  try{
   const r=await fetch("/home/status",{cache:"no-store"});

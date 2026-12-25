@@ -188,7 +188,8 @@ def create_app() -> FastAPI:
         if host not in ("127.0.0.1", "::1", "localhost"):
             from fastapi.responses import JSONResponse
             return JSONResponse({"detail": "localhost only"}, status_code=403)
-        return {"token": os.environ.get("NEXUS_AUTH_TOKEN", get_settings().nexus_auth_token)}
+        from nexus.backend.config import get_settings as _gs
+        return {"token": os.environ.get("NEXUS_AUTH_TOKEN") or _gs().nexus_auth_token}
 
     @app.get("/health", tags=["system"])
     async def health():
