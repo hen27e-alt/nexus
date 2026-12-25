@@ -57,7 +57,7 @@ async def engine_health(engine_id: str = Path(...)):
         import httpx
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                r = await client.get(f"{s.zoula_base_url}/health")
+                r = await client.get(f"{s.zula_base_url}/health")
                 data = r.json()
                 get_registry().update_health(engine_id, r.status_code == 200, reachable=True, last_health=data)
                 return data

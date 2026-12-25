@@ -116,7 +116,7 @@ def build_default_registry() -> EngineRegistry:
         EngineRegistration(
             engine_id="zoula",
             display_name="ZOULA Creative Studio",
-            base_url=s.zoula_base_url,
+            base_url=s.zula_base_url,
             capabilities=[
                 "health_check",
                 "comfyui_produce",
